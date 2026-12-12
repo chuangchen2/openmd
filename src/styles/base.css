@@ -750,15 +750,34 @@ html, body {
   display: flex;
   align-items: flex-start;
   gap: 8px;
+  margin: 0.35em 0;
 }
 
 #write li.task-item > input[type="checkbox"] {
-  margin-top: 0.42em;
-  width: 15px;
-  height: 15px;
+  font-size: inherit;
+  width: 0.95em;
+  height: 0.95em;
+  margin: calc((var(--editor-line-height, 1.7) * 1em - 0.95em) / 2) 0 0 0;
   accent-color: var(--accent-color);
   cursor: pointer;
   flex-shrink: 0;
+}
+
+#write li.task-item .task-item-content {
+  flex: 1;
+  min-width: 0;
+}
+
+#write li.task-item .task-item-content > p {
+  margin: 0.2em 0;
+}
+
+#write li.task-item .task-item-content > p:first-child {
+  margin-top: 0;
+}
+
+#write li.task-item .task-item-content > p:last-child {
+  margin-bottom: 0;
 }
 
 #write li.task-item.checked > .task-item-content {
