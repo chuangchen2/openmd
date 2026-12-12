@@ -20,17 +20,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: 'macos-latest'
+          - platform: macos-latest
             args: '--target aarch64-apple-darwin'
+            rust_target: 'aarch64-apple-darwin'
             label: 'macOS Apple Silicon'
-          - platform: 'macos-latest'
+          - platform: macos-latest
             args: '--target x86_64-apple-darwin'
+            rust_target: 'x86_64-apple-darwin'
             label: 'macOS Intel'
-          - platform: 'ubuntu-22.04'
+          - platform: ubuntu-22.04
             args: ''
+            rust_target: ''
             label: 'Linux x64'
-          - platform: 'windows-latest'
+          - platform: windows-latest
             args: ''
+            rust_target: ''
             label: 'Windows x64'
 
     name: Build ${{ matrix.label }}
@@ -49,7 +53,7 @@ jobs:
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.rust_target }}
 
       - name: Rust cache
         uses: swatinem/rust-cache@v2
@@ -76,18 +80,19 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NO_STRIP: true
         with:
-          tagName: ${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' && inputs.tag || github.ref_name }}
-          releaseName: 'OpenMD ${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' && inputs.tag || github.ref_name }}'
+          tagName: ${{ inputs.tag || github.ref_name }}
+          releaseName: "OpenMD ${{ inputs.tag || github.ref_name }}"
           releaseBody: |
-            ## OpenMD ${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' && inputs.tag || github.ref_name }}
+            ## OpenMD ${{ inputs.tag || github.ref_name }}
 
-            ### Downloads
-            - **Windows (x64)**: `.msi` or `-setup.exe` (NSIS installer)
-            - **macOS (Apple Silicon / Intel)**: `.dmg` (`aarch64` for M1/M2/M3/M4, `x64` for Intel Mac)
+            ### Installers
+            - **Windows (x64)**: `.msi` or `-setup.exe` (NSIS)
+            - **macOS**: `.dmg` (`aarch64` for Apple Silicon M1–M4, `x64` for Intel Mac)
             - **Linux (x64)**: `.deb`, `.rpm`, or `.AppImage`
 
-            See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md) for full release notes.
+            Full changelog: [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md)
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
