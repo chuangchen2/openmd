@@ -675,6 +675,21 @@ html, body {
 #write u { text-decoration: underline; text-underline-offset: 2px; }
 #write del { opacity: 0.72; }
 
+/* Typora-style live inline Markdown decorations while editing inside auto-paired symbols */
+#write .md-syntax-marker {
+  color: var(--muted-color);
+  opacity: 0.55;
+  font-weight: 400;
+  font-style: normal;
+  text-decoration: none;
+}
+#write .md-live-strong { font-weight: 700; }
+#write .md-live-em { font-style: italic; }
+#write .md-live-strike { text-decoration: line-through; opacity: 0.72; }
+#write .md-live-highlight { background: var(--mark-bg); color: var(--mark-fg); padding: 0.05em 0.12em; border-radius: 3px; }
+#write .md-live-code { font-family: var(--editor-code-font, "JetBrains Mono", Consolas, monospace); font-size: 0.88em; background: var(--code-inline-bg); padding: 0.1em 0.25em; border-radius: 4px; }
+#write .md-live-math { font-family: var(--editor-code-font, Consolas, monospace); color: var(--accent-color); }
+
 #write hr {
   border: none;
   border-top: 2px solid var(--border-color);
