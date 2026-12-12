@@ -1,181 +1,257 @@
 /* ============================================================================
-   OpenMD Built-in Themes (Faithful CSS Recreations of Classic Typora Themes)
+   OpenMD Built-in Themes (Distinct Editorial Personalities)
    GitHub | Night | Newsprint | Pixyll | Whitey | Gothic
    ============================================================================ */
 
-/* 1. GitHub (Default) */
+/* 1. GitHub — Crisp modern technical precision */
 body.theme-github {
+  color-scheme: light;
   --bg-color: #ffffff;
-  --side-bar-bg: #f6f8fa;
-  --chrome-bg: #f3f4f6;
+  --side-bar-bg: #f8f9fb;
+  --chrome-bg: #f3f5f8;
   --text-color: #24292f;
-  --heading-color: #1f2328;
-  --muted-color: #656d76;
+  --heading-color: #111827;
+  --muted-color: #6b7280;
   --accent-color: #0969da;
-  --accent-soft: rgba(9, 105, 218, 0.1);
-  --border-color: #d8dee4;
+  --accent-soft: rgba(9, 105, 218, 0.09);
+  --border-color: rgba(15, 23, 42, 0.1);
+  --border-subtle: rgba(15, 23, 42, 0.06);
   --code-bg: #f6f8fa;
-  --code-inline-bg: rgba(175, 184, 193, 0.22);
-  --quote-border: #d0d7de;
-  --quote-bg: #f6f8fa;
+  --code-inline-bg: rgba(175, 184, 193, 0.18);
+  --code-inline-border: rgba(15, 23, 42, 0.08);
+  --quote-border: rgba(15, 23, 42, 0.18);
+  --quote-bg: rgba(246, 248, 250, 0.7);
   --table-head-bg: #f6f8fa;
-  --table-stripe-bg: #f9fafb;
-  --hover-bg: rgba(0, 0, 0, 0.05);
-  --active-bg: rgba(9, 105, 218, 0.12);
-  --menu-bg: #ffffff;
-  --shadow: 0 8px 28px rgba(15, 23, 42, 0.12);
-  --mark-bg: #fff3a1;
+  --table-stripe-bg: rgba(248, 250, 252, 0.7);
+  --hover-bg: rgba(15, 23, 42, 0.045);
+  --active-bg: rgba(9, 105, 218, 0.1);
+  --menu-bg: rgba(255, 255, 255, 0.96);
+  --bubble-bg: #1e2430;
+  --bubble-fg: #f3f4f6;
+  --shadow: 0 10px 30px rgba(15, 23, 42, 0.1), 0 1px 3px rgba(15, 23, 42, 0.06);
+  --mark-bg: #fef08a;
   --mark-fg: #1f2328;
-  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --scrollbar-thumb: rgba(15, 23, 42, 0.16);
+  --scrollbar-hover: rgba(15, 23, 42, 0.3);
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
   --font-heading: var(--font-body);
 }
 
-/* 2. Night (Classic Typora Dark) */
+/* 2. Night — Three-tier low-glare deep slate */
 body.theme-night {
   color-scheme: dark;
-  --bg-color: #282c34;
-  --side-bar-bg: #21252b;
-  --chrome-bg: #1d2026;
-  --text-color: #d7dae0;
-  --heading-color: #f0f4f8;
-  --muted-color: #8b95a5;
+  --bg-color: #232730;
+  --side-bar-bg: #1e222a;
+  --chrome-bg: #191c23;
+  --text-color: #d6dce6;
+  --heading-color: #eef2f8;
+  --muted-color: #848e9f;
   --accent-color: #61afef;
-  --accent-soft: rgba(97, 175, 239, 0.16);
-  --border-color: #3a404d;
-  --code-bg: #21252b;
-  --code-inline-bg: rgba(255, 255, 255, 0.09);
-  --quote-border: #5c6370;
-  --quote-bg: rgba(255, 255, 255, 0.03);
-  --table-head-bg: #2c313c;
-  --table-stripe-bg: rgba(255, 255, 255, 0.02);
-  --hover-bg: rgba(255, 255, 255, 0.07);
-  --active-bg: rgba(97, 175, 239, 0.2);
-  --menu-bg: #252932;
-  --shadow: 0 10px 32px rgba(0, 0, 0, 0.48);
-  --mark-bg: #7c6213;
-  --mark-fg: #fef9c3;
-  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --accent-soft: rgba(97, 175, 239, 0.14);
+  --border-color: rgba(255, 255, 255, 0.09);
+  --border-subtle: rgba(255, 255, 255, 0.055);
+  --code-bg: #1b1f27;
+  --code-inline-bg: rgba(255, 255, 255, 0.075);
+  --code-inline-border: rgba(255, 255, 255, 0.09);
+  --quote-border: rgba(97, 175, 239, 0.4);
+  --quote-bg: rgba(255, 255, 255, 0.025);
+  --table-head-bg: #292e39;
+  --table-stripe-bg: rgba(255, 255, 255, 0.018);
+  --hover-bg: rgba(255, 255, 255, 0.06);
+  --active-bg: rgba(97, 175, 239, 0.18);
+  --menu-bg: rgba(32, 36, 45, 0.97);
+  --bubble-bg: #14171d;
+  --bubble-fg: #eef2f8;
+  --shadow: 0 14px 36px rgba(0, 0, 0, 0.52), 0 1px 4px rgba(0, 0, 0, 0.3);
+  --mark-bg: rgba(217, 169, 32, 0.35);
+  --mark-fg: #fef08a;
+  --scrollbar-thumb: rgba(255, 255, 255, 0.14);
+  --scrollbar-hover: rgba(255, 255, 255, 0.28);
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
   --font-heading: var(--font-body);
 }
 
-/* 3. Newsprint (Editorial Serif Paper) */
+/* 3. Newsprint — Warm archival editorial serif paper */
 body.theme-newsprint {
-  --bg-color: #f3f2ee;
-  --side-bar-bg: #eae8e1;
-  --chrome-bg: #e5e2da;
-  --text-color: #1f0909;
-  --heading-color: #141414;
-  --muted-color: #6b675e;
-  --accent-color: #065588;
-  --accent-soft: rgba(6, 85, 136, 0.1);
-  --border-color: #d5d1c6;
-  --code-bg: #e9e6de;
-  --code-inline-bg: rgba(0, 0, 0, 0.06);
-  --quote-border: #9a9488;
-  --quote-bg: rgba(0, 0, 0, 0.025);
-  --table-head-bg: #e6e3da;
-  --table-stripe-bg: rgba(0, 0, 0, 0.018);
-  --hover-bg: rgba(0, 0, 0, 0.05);
-  --active-bg: rgba(6, 85, 136, 0.12);
-  --menu-bg: #f7f6f2;
-  --shadow: 0 8px 24px rgba(31, 9, 9, 0.12);
-  --mark-bg: #f9e79f;
-  --mark-fg: #1f0909;
+  color-scheme: light;
+  --bg-color: #f4f1ea;
+  --side-bar-bg: #ece8df;
+  --chrome-bg: #e6e1d7;
+  --text-color: #241b15;
+  --heading-color: #16110d;
+  --muted-color: #72695e;
+  --accent-color: #0b5a8a;
+  --accent-soft: rgba(11, 90, 138, 0.1);
+  --border-color: rgba(36, 27, 21, 0.12);
+  --border-subtle: rgba(36, 27, 21, 0.07);
+  --code-bg: #ebe7de;
+  --code-inline-bg: rgba(36, 27, 21, 0.06);
+  --code-inline-border: rgba(36, 27, 21, 0.1);
+  --quote-border: #8d8274;
+  --quote-bg: rgba(36, 27, 21, 0.025);
+  --table-head-bg: #e8e3d9;
+  --table-stripe-bg: rgba(36, 27, 21, 0.018);
+  --hover-bg: rgba(36, 27, 21, 0.05);
+  --active-bg: rgba(11, 90, 138, 0.11);
+  --menu-bg: rgba(248, 246, 240, 0.97);
+  --bubble-bg: #241b15;
+  --bubble-fg: #f4f1ea;
+  --shadow: 0 10px 28px rgba(36, 27, 21, 0.12);
+  --mark-bg: #f6e08e;
+  --mark-fg: #1f140d;
+  --scrollbar-thumb: rgba(36, 27, 21, 0.18);
+  --scrollbar-hover: rgba(36, 27, 21, 0.34);
   --font-body: "PT Serif", Georgia, "Noto Serif SC", "Songti SC", "SimSun", serif;
   --font-heading: "PT Serif", Georgia, "Noto Serif SC", serif;
 }
 
-/* 4. Pixyll (Clean Typographic Blog) */
-body.theme-pixyll {
-  --bg-color: #ffffff;
-  --side-bar-bg: #f8f9fa;
-  --chrome-bg: #f1f3f5;
-  --text-color: #333333;
-  --heading-color: #1a1a1a;
-  --muted-color: #7a7a7a;
-  --accent-color: #0076df;
-  --accent-soft: rgba(0, 118, 223, 0.1);
-  --border-color: #e6e8eb;
-  --code-bg: #f7f8f9;
-  --code-inline-bg: #f1f3f5;
-  --quote-border: #7a7a7a;
-  --quote-bg: #fafafa;
-  --table-head-bg: #f4f5f7;
-  --table-stripe-bg: #fafbfc;
-  --hover-bg: rgba(0, 0, 0, 0.045);
-  --active-bg: rgba(0, 118, 223, 0.1);
-  --menu-bg: #ffffff;
-  --shadow: 0 8px 26px rgba(0, 0, 0, 0.1);
-  --mark-bg: #fef08a;
-  --mark-fg: #1a1a1a;
-  --font-body: "Merriweather", Georgia, "Noto Serif SC", serif;
-  --font-heading: "Lato", -apple-system, "Segoe UI", "PingFang SC", sans-serif;
+body.theme-newsprint #write h1 {
+  letter-spacing: -0.01em;
+  border-bottom: 2px double var(--border-color);
+  padding-bottom: 0.35em;
 }
 
-/* 5. Whitey (Warm Minimal Paper) */
+body.theme-newsprint #write hr {
+  border-top: 3px double var(--border-color);
+}
+
+body.theme-newsprint #write blockquote {
+  font-style: italic;
+}
+
+/* 4. Pixyll — Airy typographic blog aesthetic */
+body.theme-pixyll {
+  color-scheme: light;
+  --bg-color: #ffffff;
+  --side-bar-bg: #f9fafb;
+  --chrome-bg: #f3f4f6;
+  --text-color: #333840;
+  --heading-color: #181b20;
+  --muted-color: #7c8594;
+  --accent-color: #0070d8;
+  --accent-soft: rgba(0, 112, 216, 0.09);
+  --border-color: rgba(24, 27, 32, 0.09);
+  --border-subtle: rgba(24, 27, 32, 0.055);
+  --code-bg: #f7f8fa;
+  --code-inline-bg: #f1f3f6;
+  --code-inline-border: rgba(24, 27, 32, 0.08);
+  --quote-border: #8e97a4;
+  --quote-bg: #fafbfc;
+  --table-head-bg: #f4f6f8;
+  --table-stripe-bg: #fafbfc;
+  --hover-bg: rgba(24, 27, 32, 0.04);
+  --active-bg: rgba(0, 112, 216, 0.1);
+  --menu-bg: rgba(255, 255, 255, 0.97);
+  --bubble-bg: #181b20;
+  --bubble-fg: #ffffff;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.09);
+  --mark-bg: #fef08a;
+  --mark-fg: #181b20;
+  --scrollbar-thumb: rgba(24, 27, 32, 0.15);
+  --scrollbar-hover: rgba(24, 27, 32, 0.3);
+  --font-body: "Merriweather", Georgia, "Noto Serif SC", serif;
+  --font-heading: "Lato", "Inter", -apple-system, "Segoe UI", "PingFang SC", sans-serif;
+}
+
+body.theme-pixyll #write h1 {
+  font-weight: 800;
+  border-bottom: none;
+}
+
+/* 5. Whitey — Warm minimalist cream paper */
 body.theme-whitey {
-  --bg-color: #fdfdfd;
-  --side-bar-bg: #f4f4f2;
-  --chrome-bg: #efefec;
-  --text-color: #363636;
-  --heading-color: #222222;
-  --muted-color: #777777;
-  --accent-color: #4183c4;
-  --accent-soft: rgba(65, 131, 196, 0.1);
-  --border-color: #e4e4e0;
-  --code-bg: #f5f5f3;
-  --code-inline-bg: #eeeeeb;
-  --quote-border: #cccccc;
-  --quote-bg: #f9f9f7;
-  --table-head-bg: #f2f2ef;
-  --table-stripe-bg: #fafaf8;
-  --hover-bg: rgba(0, 0, 0, 0.045);
-  --active-bg: rgba(65, 131, 196, 0.11);
-  --menu-bg: #ffffff;
-  --shadow: 0 6px 22px rgba(0, 0, 0, 0.09);
+  color-scheme: light;
+  --bg-color: #fcfbf8;
+  --side-bar-bg: #f5f3ee;
+  --chrome-bg: #efede7;
+  --text-color: #383530;
+  --heading-color: #1f1d1a;
+  --muted-color: #7c776f;
+  --accent-color: #3d7ab8;
+  --accent-soft: rgba(61, 122, 184, 0.1);
+  --border-color: rgba(31, 29, 26, 0.09);
+  --border-subtle: rgba(31, 29, 26, 0.055);
+  --code-bg: #f4f2ec;
+  --code-inline-bg: #eeebe4;
+  --code-inline-border: rgba(31, 29, 26, 0.07);
+  --quote-border: #c9c3b8;
+  --quote-bg: rgba(245, 243, 238, 0.7);
+  --table-head-bg: #f1efe9;
+  --table-stripe-bg: rgba(245, 243, 238, 0.5);
+  --hover-bg: rgba(31, 29, 26, 0.045);
+  --active-bg: rgba(61, 122, 184, 0.1);
+  --menu-bg: rgba(252, 251, 248, 0.97);
+  --bubble-bg: #262420;
+  --bubble-fg: #fcfbf8;
+  --shadow: 0 8px 24px rgba(31, 29, 26, 0.09);
   --mark-bg: #fde68a;
-  --mark-fg: #222;
-  --font-body: "Vollkorn", Georgia, "Noto Serif SC", "Microsoft YaHei", serif;
+  --mark-fg: #1f1d1a;
+  --scrollbar-thumb: rgba(31, 29, 26, 0.15);
+  --scrollbar-hover: rgba(31, 29, 26, 0.28);
+  --font-body: "Vollkorn", Georgia, "Noto Serif SC", "Microsoft YaHei UI", serif;
   --font-heading: "Vollkorn", Georgia, serif;
 }
 
-/* 6. Gothic (Crisp Geometric Sans) */
+/* 6. Gothic — Crisp geometric sans contrast */
 body.theme-gothic {
-  --bg-color: #fcfcfc;
-  --side-bar-bg: #f2f4f7;
-  --chrome-bg: #ebeff3;
-  --text-color: #2c2c2c;
-  --heading-color: #111111;
-  --muted-color: #6b7280;
+  color-scheme: light;
+  --bg-color: #fcfdfe;
+  --side-bar-bg: #f2f5f8;
+  --chrome-bg: #eaedf2;
+  --text-color: #293038;
+  --heading-color: #0f172a;
+  --muted-color: #64748b;
   --accent-color: #0e7490;
   --accent-soft: rgba(14, 116, 144, 0.1);
-  --border-color: #dbe2e8;
+  --border-color: rgba(15, 23, 42, 0.09);
+  --border-subtle: rgba(15, 23, 42, 0.055);
   --code-bg: #f1f5f9;
-  --code-inline-bg: #e2e8f0;
+  --code-inline-bg: #e6edf3;
+  --code-inline-border: rgba(15, 23, 42, 0.08);
   --quote-border: #0e7490;
-  --quote-bg: #f0f9ff;
-  --table-head-bg: #edf2f7;
+  --quote-bg: rgba(14, 116, 144, 0.045);
+  --table-head-bg: #edf2f6;
   --table-stripe-bg: #f8fafc;
-  --hover-bg: rgba(0, 0, 0, 0.045);
-  --active-bg: rgba(14, 116, 144, 0.12);
-  --menu-bg: #ffffff;
-  --shadow: 0 8px 26px rgba(15, 23, 42, 0.1);
+  --hover-bg: rgba(15, 23, 42, 0.045);
+  --active-bg: rgba(14, 116, 144, 0.11);
+  --menu-bg: rgba(255, 255, 255, 0.97);
+  --bubble-bg: #0f172a;
+  --bubble-fg: #f8fafc;
+  --shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
   --mark-bg: #fef08a;
-  --mark-fg: #111;
-  --font-body: "Century Gothic", "Avenir Next", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --mark-fg: #0f172a;
+  --scrollbar-thumb: rgba(15, 23, 42, 0.16);
+  --scrollbar-hover: rgba(15, 23, 42, 0.3);
+  --font-body: "Century Gothic", "Avenir Next", "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
   --font-heading: var(--font-body);
 }
 
-/* Highlight.js dark theme harmonization for Night theme */
-body.theme-night .hljs { color: #abb2bf; }
+/* Complete Atom-One-Dark Highlight.js harmonization for Night theme */
+body.theme-night .hljs { color: #abb2bf; background: transparent; }
 body.theme-night .hljs-keyword,
-body.theme-night .hljs-selector-tag { color: #c678dd; }
+body.theme-night .hljs-selector-tag,
+body.theme-night .hljs-doctag { color: #c678dd; }
 body.theme-night .hljs-string,
-body.theme-night .hljs-attr { color: #98c379; }
+body.theme-night .hljs-regexp,
+body.theme-night .hljs-addition,
+body.theme-night .hljs-attribute { color: #98c379; }
 body.theme-night .hljs-number,
-body.theme-night .hljs-literal { color: #d19a66; }
+body.theme-night .hljs-literal,
+body.theme-night .hljs-attr,
+body.theme-night .hljs-variable,
+body.theme-night .hljs-template-variable { color: #d19a66; }
 body.theme-night .hljs-title,
-body.theme-night .hljs-function { color: #61afef; }
-body.theme-night .hljs-comment { color: #5c6370; font-style: italic; }
+body.theme-night .hljs-function,
+body.theme-night .hljs-section { color: #61afef; }
+body.theme-night .hljs-comment,
+body.theme-night .hljs-quote { color: #5c6370; font-style: italic; }
 body.theme-night .hljs-built_in,
-body.theme-night .hljs-type { color: #e5c07b; }
+body.theme-night .hljs-type,
+body.theme-night .hljs-class .hljs-title { color: #e5c07b; }
+body.theme-night .hljs-name,
+body.theme-night .hljs-tag,
+body.theme-night .hljs-deletion { color: #e06c75; }
+body.theme-night .hljs-symbol,
+body.theme-night .hljs-bullet,
+body.theme-night .hljs-link,
+body.theme-night .hljs-meta { color: #56b6c2; }

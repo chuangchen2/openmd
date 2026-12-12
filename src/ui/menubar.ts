@@ -1,5 +1,7 @@
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { t } from '../i18n';
-import type { AppSettings, ThemeInfo } from '../bridge';
+import { isTauri, type AppSettings, type ThemeInfo } from '../bridge';
+import { svgIcon } from './icons';
 
 export interface MenuEntry {
   label?: string;
@@ -23,10 +25,12 @@ export class TopMenuBar {
   private ctx: MenubarContext;
   private openMenuEl: HTMLElement | null = null;
   private openTriggerEl: HTMLElement | null = null;
+  private titleEl: HTMLElement | null = null;
+  private currentTitle = '';
 
   constructor(ctx: MenubarContext) {
     this.ctx = ctx;
-    this.el = document.createElement('div');
+    this.el = document.createElement('header');
     this.el.className = 'topbar';
     this.render();
 
@@ -41,8 +45,23 @@ export class TopMenuBar {
     });
   }
 
+  public setDocumentTitle(title: string) {
+    this.currentTitle = title;
+    if (this.titleEl) this.titleEl.textContent = title;
+  }
+
   public render() {
     this.el.innerHTML = '';
+
+    const left = document.createElement('div');
+    left.className = 'topbar-left';
+
+    const brand = document.createElement('span');
+    brand.className = 'topbar-brand';
+    brand.textContent = 'O';
+    brand.title = 'OpenMD';
+    left.appendChild(brand);
+
     const bar = document.createElement('div');
     bar.className = 'menubar';
 
@@ -76,27 +95,66 @@ export class TopMenuBar {
       bar.appendChild(btn);
     }
 
-    const s = this.ctx.getSettings();
+    left.appendChild(bar);
+
+    // Center drag region with quiet active file title
+    const dragRegion = document.createElement('div');
+    dragRegion.className = 'topbar-drag';
+    dragRegion.setAttribute('data-tauri-drag-region', '');
+    this.titleEl = document.createElement('span');
+    this.titleEl.className = 'topbar-doc-title';
+    this.titleEl.textContent = this.currentTitle;
+    this.titleEl.setAttribute('data-tauri-drag-region', '');
+    dragRegion.appendChild(this.titleEl);
+
+    if (isTauri()) {
+      dragRegion.addEventListener('dblclick', () => {
+        getCurrentWindow().toggleMaximize().catch(() => {});
+      });
+    }
+
+    // Right: clean non-duplicated actions (Quick Open + Preferences + native window controls)
     const right = document.createElement('div');
     right.className = 'topbar-right';
 
-    const makeQuick = (label: string, title: string, active: boolean, fn: () => void) => {
-      const b = document.createElement('button');
-      b.className = `icon-btn${active ? ' active' : ''}`;
-      b.textContent = label;
-      b.title = title;
-      b.onclick = fn;
-      return b;
-    };
+    const searchBtn = document.createElement('button');
+    searchBtn.className = 'icon-btn';
+    searchBtn.innerHTML = svgIcon('search', 14);
+    searchBtn.title = `${t('file.quickOpen')} (Ctrl+P)`;
+    searchBtn.onclick = this.ctx.actions.quickOpen;
 
-    right.append(
-      makeQuick(t('topbar.focus'), `${t('view.focusMode')} (F8)`, s.focus_mode, this.ctx.actions.toggleFocusMode),
-      makeQuick(t('topbar.typewriter'), `${t('view.typewriterMode')} (F9)`, s.typewriter_mode, this.ctx.actions.toggleTypewriterMode),
-      makeQuick('</>', `${t('view.sourceMode')} (Ctrl+/)`, s.source_mode, this.ctx.actions.toggleSourceMode),
-      makeQuick('⚙', `${t('file.preferences')} (Ctrl+,)`, false, this.ctx.actions.openPreferences)
-    );
+    const prefBtn = document.createElement('button');
+    prefBtn.className = 'icon-btn';
+    prefBtn.innerHTML = svgIcon('settings', 14);
+    prefBtn.title = `${t('file.preferences')} (Ctrl+,)`;
+    prefBtn.onclick = this.ctx.actions.openPreferences;
 
-    this.el.append(bar, right);
+    right.append(searchBtn, prefBtn);
+
+    if (isTauri()) {
+      const winControls = document.createElement('div');
+      winControls.className = 'window-controls';
+
+      const minBtn = document.createElement('button');
+      minBtn.className = 'win-ctrl-btn';
+      minBtn.innerHTML = svgIcon('minus', 14);
+      minBtn.onclick = () => getCurrentWindow().minimize().catch(() => {});
+
+      const maxBtn = document.createElement('button');
+      maxBtn.className = 'win-ctrl-btn';
+      maxBtn.innerHTML = svgIcon('square', 12);
+      maxBtn.onclick = () => getCurrentWindow().toggleMaximize().catch(() => {});
+
+      const closeBtn = document.createElement('button');
+      closeBtn.className = 'win-ctrl-btn win-ctrl-close';
+      closeBtn.innerHTML = svgIcon('x', 14);
+      closeBtn.onclick = () => getCurrentWindow().close().catch(() => {});
+
+      winControls.append(minBtn, maxBtn, closeBtn);
+      right.appendChild(winControls);
+    }
+
+    this.el.append(left, dragRegion, right);
   }
 
   private openDropdown(trigger: HTMLElement, entries: MenuEntry[]) {
@@ -108,7 +166,7 @@ export class TopMenuBar {
     dd.className = 'menu-dropdown';
     const rect = trigger.getBoundingClientRect();
     dd.style.left = `${rect.left}px`;
-    dd.style.top = `${rect.bottom + 2}px`;
+    dd.style.top = `${rect.bottom + 4}px`;
 
     for (const entry of entries) {
       if (entry.separator) {
@@ -126,7 +184,9 @@ export class TopMenuBar {
       }
       const btn = document.createElement('button');
       btn.className = 'menu-item';
-      const check = entry.checked ? '<span class="menu-check">✓</span>' : '<span class="menu-check"></span>';
+      const check = entry.checked
+        ? `<span class="menu-check">${svgIcon('check', 13)}</span>`
+        : '<span class="menu-check"></span>';
       btn.innerHTML = `<span class="menu-item-left">${check}<span>${entry.label || ''}</span></span>${
         entry.shortcut ? `<span class="menu-shortcut">${entry.shortcut}</span>` : ''
       }`;

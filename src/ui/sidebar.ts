@@ -8,7 +8,8 @@ import {
   type SearchFileResult,
 } from '../bridge';
 import { showContextMenu } from './contextMenu';
-import { showToast } from './dialogs';
+import { showConfirmDialog, showToast } from './dialogs';
+import { svgIcon } from './icons';
 
 export type SidebarTab = 'outline' | 'files' | 'articles' | 'search';
 
@@ -32,10 +33,14 @@ export class SidebarPanel {
   private cb: SidebarCallbacks;
   private activeTab: SidebarTab = 'outline';
   private outline: HeadingItem[] = [];
+  private activeHeadingIdx = -1;
+  private collapsedHeadings = new Set<number>();
   private workspaceRoot: string | null = null;
   private fileTree: FileNode | null = null;
   private expandedDirs = new Set<string>();
+  private selectedTreePath: string | null = null;
   private pendingCreate: PendingCreate | null = null;
+  private pendingRenamePath: string | null = null;
   private untitledSeqByDir = new Map<string, number>();
   private articles: ArticleSummary[] = [];
   private searchResults: SearchFileResult[] = [];
@@ -53,6 +58,7 @@ export class SidebarPanel {
     this.el = document.createElement('aside');
     this.el.className = 'sidebar';
     this.el.style.width = `${initialWidth}px`;
+    this.el.tabIndex = -1;
 
     this.tabsEl = document.createElement('div');
     this.tabsEl.className = 'sidebar-tabs';
@@ -61,6 +67,22 @@ export class SidebarPanel {
     this.contentEl.className = 'sidebar-content';
 
     this.el.append(this.tabsEl, this.contentEl);
+
+    // Keyboard shortcuts inside File Tree: F2 -> inline rename, Delete -> delete confirm
+    this.el.addEventListener('keydown', (e) => {
+      if (this.activeTab !== 'files' || !this.selectedTreePath || this.pendingCreate || this.pendingRenamePath) {
+        return;
+      }
+      const node = this.findNodeByPath(this.fileTree, this.selectedTreePath);
+      if (!node) return;
+      if (e.key === 'F2') {
+        e.preventDefault();
+        this.startInlineRename(node.path);
+      } else if (e.key === 'Delete') {
+        e.preventDefault();
+        this.confirmDelete(node);
+      }
+    });
 
     this.resizer = document.createElement('div');
     this.resizer.className = 'sidebar-resizer';
@@ -117,9 +139,26 @@ export class SidebarPanel {
     }
   }
 
+  /** ScrollSpy: highlight currently visible heading in the Outline sidebar */
+  public setActiveHeadingIndex(idx: number) {
+    if (idx === this.activeHeadingIdx) return;
+    this.activeHeadingIdx = idx;
+    if (this.activeTab !== 'outline') return;
+    const items = this.contentEl.querySelectorAll<HTMLElement>('.outline-row');
+    items.forEach((row) => {
+      const hIdx = Number(row.dataset.index);
+      const isAct = hIdx === idx;
+      row.classList.toggle('active', isAct);
+      if (isAct) {
+        row.scrollIntoView({ block: 'nearest' });
+      }
+    });
+  }
+
   public async setWorkspace(root: string | null) {
     this.workspaceRoot = root;
     this.pendingCreate = null;
+    this.pendingRenamePath = null;
     if (root) {
       this.expandedDirs.add(root);
       await this.refreshWorkspace();
@@ -197,30 +236,62 @@ export class SidebarPanel {
       this.contentEl.innerHTML = `<div class="sidebar-empty">${t('sidebar.emptyOutline')}</div>`;
       return;
     }
+
+    let hiddenBelowLevel: number | null = null;
+
     this.outline.forEach((h, idx) => {
-      const btn = document.createElement('button');
-      btn.className = `outline-item outline-lvl-${Math.min(6, Math.max(1, h.level))}`;
-      btn.textContent = h.text;
-      btn.title = h.text;
-      btn.onclick = () => this.cb.onSelectHeading(idx);
-      this.contentEl.appendChild(btn);
+      if (hiddenBelowLevel !== null) {
+        if (h.level > hiddenBelowLevel) return;
+        hiddenBelowLevel = null;
+      }
+
+      const next = this.outline[idx + 1];
+      const hasChildren = Boolean(next && next.level > h.level);
+      const isCollapsed = hasChildren && this.collapsedHeadings.has(idx);
+      if (isCollapsed) hiddenBelowLevel = h.level;
+
+      const row = document.createElement('div');
+      row.className = `outline-row outline-lvl-${Math.min(6, Math.max(1, h.level))}${idx === this.activeHeadingIdx ? ' active' : ''}`;
+      row.dataset.index = String(idx);
+
+      const toggle = document.createElement('span');
+      toggle.className = 'outline-chevron';
+      if (hasChildren) {
+        toggle.innerHTML = svgIcon(isCollapsed ? 'chevronRight' : 'chevronDown', 12);
+        toggle.onclick = (e) => {
+          e.stopPropagation();
+          if (isCollapsed) this.collapsedHeadings.delete(idx);
+          else this.collapsedHeadings.add(idx);
+          this.renderContent();
+        };
+      }
+
+      const label = document.createElement('span');
+      label.className = 'outline-text';
+      label.textContent = h.text;
+      label.title = h.text;
+
+      row.append(toggle, label);
+      row.onclick = () => {
+        this.setActiveHeadingIndex(idx);
+        this.cb.onSelectHeading(idx);
+      };
+      this.contentEl.appendChild(row);
     });
   }
 
-  private findDirNode(node: FileNode | null, targetPath: string): FileNode | null {
+  private findNodeByPath(node: FileNode | null, targetPath: string): FileNode | null {
     if (!node) return null;
     if (node.path === targetPath) return node;
     for (const child of node.children) {
-      if (child.is_dir) {
-        const found = this.findDirNode(child, targetPath);
-        if (found) return found;
-      }
+      const found = this.findNodeByPath(child, targetPath);
+      if (found) return found;
     }
     return null;
   }
 
   private computeNextUntitled(dirPath: string, kind: 'file' | 'folder'): { seq: number; name: string } {
-    const dirNode = this.findDirNode(this.fileTree, dirPath);
+    const dirNode = this.findNodeByPath(this.fileTree, dirPath);
     let maxExisting = 0;
     if (dirNode) {
       for (const child of dirNode.children) {
@@ -239,8 +310,15 @@ export class SidebarPanel {
   }
 
   private startInlineCreate(dirPath: string, kind: 'file' | 'folder') {
+    this.pendingRenamePath = null;
     this.expandedDirs.add(dirPath);
     this.pendingCreate = { dirPath, kind };
+    this.renderContent();
+  }
+
+  private startInlineRename(nodePath: string) {
+    this.pendingCreate = null;
+    this.pendingRenamePath = nodePath;
     this.renderContent();
   }
 
@@ -250,8 +328,8 @@ export class SidebarPanel {
     row.style.paddingLeft = `${8 + depth * 14}px`;
 
     const icon = document.createElement('span');
-    icon.className = 'tree-chevron';
-    icon.textContent = kind === 'folder' ? '📁' : '📄';
+    icon.className = 'tree-icon';
+    icon.innerHTML = svgIcon(kind === 'folder' ? 'folder' : 'fileText', 14);
 
     const { seq, name: defaultName } = this.computeNextUntitled(dirPath, kind);
 
@@ -264,7 +342,6 @@ export class SidebarPanel {
         : t('sidebar.newFolderPlaceholder', { name: defaultName });
 
     let handled = false;
-
     const cancel = () => {
       if (handled) return;
       handled = true;
@@ -313,10 +390,7 @@ export class SidebarPanel {
         cancel();
       }
     });
-
-    input.addEventListener('blur', () => {
-      cancel();
-    });
+    input.addEventListener('blur', cancel);
 
     row.append(icon, input);
     container.appendChild(row);
@@ -353,19 +427,19 @@ export class SidebarPanel {
 
     const newFileBtn = document.createElement('button');
     newFileBtn.className = 'icon-btn';
-    newFileBtn.textContent = '+📄';
+    newFileBtn.innerHTML = svgIcon('filePlus', 14);
     newFileBtn.title = t('sidebar.newFile');
     newFileBtn.onclick = () => this.startInlineCreate(this.workspaceRoot!, 'file');
 
     const newDirBtn = document.createElement('button');
     newDirBtn.className = 'icon-btn';
-    newDirBtn.textContent = '+📁';
+    newDirBtn.innerHTML = svgIcon('folderPlus', 14);
     newDirBtn.title = t('sidebar.newFolder');
     newDirBtn.onclick = () => this.startInlineCreate(this.workspaceRoot!, 'folder');
 
     const refreshBtn = document.createElement('button');
     refreshBtn.className = 'icon-btn';
-    refreshBtn.textContent = '↻';
+    refreshBtn.innerHTML = svgIcon('refreshCw', 13);
     refreshBtn.title = t('sidebar.refresh');
     refreshBtn.onclick = () => this.refreshWorkspace();
 
@@ -384,20 +458,84 @@ export class SidebarPanel {
   private renderTreeNode(node: FileNode, depth: number, container: HTMLElement) {
     const row = document.createElement('div');
     const isCurrent = this.cb.getCurrentFilePath() === node.path;
-    row.className = `tree-row${isCurrent ? ' active' : ''}`;
+    const isSelected = this.selectedTreePath === node.path;
+    row.className = `tree-row${isCurrent ? ' active' : ''}${isSelected ? ' selected' : ''}`;
     row.style.paddingLeft = `${8 + depth * 14}px`;
 
     const isExpanded = this.expandedDirs.has(node.path);
+
     const chevron = document.createElement('span');
     chevron.className = 'tree-chevron';
-    chevron.textContent = node.is_dir ? (isExpanded ? '▾' : '▸') : '📄';
+    if (node.is_dir) {
+      chevron.innerHTML = svgIcon(isExpanded ? 'chevronDown' : 'chevronRight', 12);
+    }
+
+    const iconEl = document.createElement('span');
+    iconEl.className = 'tree-icon';
+    iconEl.innerHTML = svgIcon(node.is_dir ? (isExpanded ? 'folderOpen' : 'folder') : 'fileText', 14);
+
+    // Inline rename mode (replaces window.prompt!)
+    if (this.pendingRenamePath === node.path) {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'tree-inline-input';
+      input.value = node.name;
+
+      let handled = false;
+      const cancel = () => {
+        if (handled) return;
+        handled = true;
+        this.pendingRenamePath = null;
+        this.renderContent();
+      };
+      const commit = async () => {
+        if (handled) return;
+        handled = true;
+        const next = input.value.trim();
+        this.pendingRenamePath = null;
+        if (!next || next === node.name) {
+          this.renderContent();
+          return;
+        }
+        try {
+          await bridge.renameWorkspaceItem(node.path, next);
+          await this.refreshWorkspace();
+        } catch (err) {
+          showToast(String(err));
+          this.renderContent();
+        }
+      };
+
+      input.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commit();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          cancel();
+        }
+      });
+      input.addEventListener('blur', cancel);
+
+      row.append(chevron, iconEl, input);
+      container.appendChild(row);
+      requestAnimationFrame(() => {
+        input.focus();
+        const dotIdx = node.is_dir ? -1 : node.name.lastIndexOf('.');
+        input.setSelectionRange(0, dotIdx > 0 ? dotIdx : node.name.length);
+      });
+      return;
+    }
 
     const name = document.createElement('span');
     name.className = 'tree-name';
     name.textContent = node.name;
 
-    row.append(chevron, name);
+    row.append(chevron, iconEl, name);
     row.onclick = () => {
+      this.selectedTreePath = node.path;
+      this.el.focus();
       if (node.is_dir) {
         if (isExpanded) this.expandedDirs.delete(node.path);
         else this.expandedDirs.add(node.path);
@@ -409,6 +547,7 @@ export class SidebarPanel {
 
     row.addEventListener('contextmenu', (e) => {
       e.preventDefault();
+      this.selectedTreePath = node.path;
       const items = [];
       if (node.is_dir) {
         items.push(
@@ -418,10 +557,10 @@ export class SidebarPanel {
         );
       }
       items.push(
-        { label: t('sidebar.rename'), action: () => this.promptRename(node) },
+        { label: t('sidebar.rename'), shortcut: 'F2', action: () => this.startInlineRename(node.path) },
         { label: t('sidebar.revealInExplorer'), action: () => bridge.revealInExplorer(node.path) },
         { separator: true },
-        { label: t('sidebar.delete'), action: () => this.promptDelete(node) }
+        { label: t('sidebar.delete'), shortcut: 'Del', action: () => this.confirmDelete(node) }
       );
       showContextMenu(e.clientX, e.clientY, items);
     });
@@ -436,19 +575,14 @@ export class SidebarPanel {
     }
   }
 
-  private async promptRename(node: FileNode) {
-    const next = window.prompt(t('sidebar.renamePrompt'), node.name);
-    if (!next || next === node.name) return;
-    try {
-      await bridge.renameWorkspaceItem(node.path, next);
-      await this.refreshWorkspace();
-    } catch (err) {
-      showToast(String(err));
-    }
-  }
-
-  private async promptDelete(node: FileNode) {
-    if (!window.confirm(t('sidebar.deleteConfirm', { name: node.name }))) return;
+  private async confirmDelete(node: FileNode) {
+    const ok = await showConfirmDialog({
+      title: t('sidebar.deleteTitle'),
+      message: t('sidebar.deleteConfirm', { name: node.name }),
+      confirmText: t('sidebar.delete'),
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await bridge.deleteWorkspaceItem(node.path);
       await this.refreshWorkspace();
@@ -563,7 +697,7 @@ export class SidebarPanel {
     for (const fileRes of this.searchResults) {
       const group = document.createElement('div');
       group.className = 'search-file-group';
-      group.innerHTML = `<div class="search-file-header"><span>📄 ${fileRes.file_name}</span><span>${fileRes.matches.length}</span></div>`;
+      group.innerHTML = `<div class="search-file-header"><span style="display:inline-flex;align-items:center;gap:5px">${svgIcon('fileText', 13)} ${fileRes.file_name}</span><span>${fileRes.matches.length}</span></div>`;
       for (const m of fileRes.matches) {
         const item = document.createElement('div');
         item.className = 'search-match-item';

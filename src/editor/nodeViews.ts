@@ -4,8 +4,11 @@ import katex from 'katex';
 import hljs from 'highlight.js';
 import mermaid from 'mermaid';
 import { bridge, type HeadingItem } from '../bridge';
+import { t } from '../i18n';
+import { svgIcon, type IconName } from '../ui/icons';
+import { showContextMenu } from '../ui/contextMenu';
+import { showEditImageDialog } from '../ui/dialogs';
 
-let mermaidInitialized = false;
 let mermaidCounter = 0;
 
 function ensureMermaid(isDark: boolean) {
@@ -14,7 +17,23 @@ function ensureMermaid(isDark: boolean) {
     theme: isDark ? 'dark' : 'default',
     securityLevel: 'loose',
   });
-  mermaidInitialized = true;
+}
+
+function ensureCodeLangDatalist() {
+  if (document.getElementById('openmd-code-langs')) return;
+  const dl = document.createElement('datalist');
+  dl.id = 'openmd-code-langs';
+  const langs = [
+    'rust', 'typescript', 'javascript', 'python', 'go', 'c', 'cpp', 'csharp', 'java', 'kotlin',
+    'swift', 'bash', 'powershell', 'sql', 'json', 'yaml', 'toml', 'xml', 'html', 'css', 'scss',
+    'markdown', 'dockerfile', 'graphql', 'lua', 'ruby', 'php', 'r', 'matlab', 'mermaid', 'math',
+  ];
+  langs.forEach((l) => {
+    const opt = document.createElement('option');
+    opt.value = l;
+    dl.appendChild(opt);
+  });
+  document.body.appendChild(dl);
 }
 
 export interface NodeViewContext {
@@ -27,7 +46,7 @@ export interface NodeViewContext {
 }
 
 // ============================================================================
-// 1. Code Fence NodeView (Syntax Highlighting + Language Picker + Line Numbers + Copy)
+// 1. Code Fence NodeView (Typora-style: Hover Copy + Bottom-Right Language Pill)
 // ============================================================================
 export class CodeFenceNodeView implements NodeView {
   dom: HTMLElement;
@@ -46,49 +65,26 @@ export class CodeFenceNodeView implements NodeView {
     this.view = view;
     this.getPos = getPos;
     this.ctx = ctx;
+    ensureCodeLangDatalist();
 
     this.dom = document.createElement('div');
     this.dom.className = 'code-fence-widget';
     this.dom.contentEditable = 'false';
 
-    const header = document.createElement('div');
-    header.className = 'code-fence-header';
-
-    this.langInput = document.createElement('input');
-    this.langInput.className = 'code-fence-lang-input';
-    this.langInput.placeholder = 'language (e.g. rust, ts, python)';
-    this.langInput.value = node.attrs.lang || '';
-    this.langInput.addEventListener('change', () => {
-      const pos = this.getPos();
-      if (pos === undefined) return;
-      const newLang = this.langInput.value.trim();
-      if (newLang.toLowerCase() === 'mermaid') {
-        const mermaidNode = this.view.state.schema.nodes.mermaid_block.create({
-          code: this.textarea.value,
-        });
-        this.view.dispatch(this.view.state.tr.replaceWith(pos, pos + this.node.nodeSize, mermaidNode));
-        return;
-      }
-      this.view.dispatch(
-        this.view.state.tr.setNodeMarkup(pos, undefined, { ...this.node.attrs, lang: newLang })
-      );
-    });
-
-    const actions = document.createElement('div');
-    actions.className = 'code-fence-actions';
-
+    // Hover Copy Button (top-right)
     const copyBtn = document.createElement('button');
-    copyBtn.className = 'icon-btn';
-    copyBtn.textContent = 'Copy';
+    copyBtn.className = 'code-fence-copy-btn';
+    copyBtn.innerHTML = svgIcon('copy', 13);
+    copyBtn.title = t('code.copy');
     copyBtn.onclick = () => {
       navigator.clipboard?.writeText(this.textarea.value);
-      copyBtn.textContent = 'Copied!';
-      setTimeout(() => (copyBtn.textContent = 'Copy'), 1300);
+      copyBtn.innerHTML = svgIcon('check', 13);
+      copyBtn.classList.add('copied');
+      setTimeout(() => {
+        copyBtn.innerHTML = svgIcon('copy', 13);
+        copyBtn.classList.remove('copied');
+      }, 1400);
     };
-
-    actions.appendChild(copyBtn);
-    header.appendChild(this.langInput);
-    header.appendChild(actions);
 
     const body = document.createElement('div');
     body.className = 'code-fence-body';
@@ -109,6 +105,11 @@ export class CodeFenceNodeView implements NodeView {
     this.textarea.className = 'code-fence-textarea';
     this.textarea.spellcheck = false;
     this.textarea.value = node.textContent;
+
+    // Sync horizontal scroll between textarea and highlighted pre
+    this.textarea.addEventListener('scroll', () => {
+      this.pre.scrollLeft = this.textarea.scrollLeft;
+    });
 
     this.textarea.addEventListener('input', () => {
       this.syncToDoc();
@@ -190,13 +191,36 @@ export class CodeFenceNodeView implements NodeView {
       }
     });
 
-    editorWrap.appendChild(this.pre);
-    editorWrap.appendChild(this.textarea);
-    body.appendChild(this.lineNumsEl);
-    body.appendChild(editorWrap);
+    // Bottom-right discreet Typora language selector pill
+    const footer = document.createElement('div');
+    footer.className = 'code-fence-footer';
 
-    this.dom.appendChild(header);
-    this.dom.appendChild(body);
+    this.langInput = document.createElement('input');
+    this.langInput.className = 'code-fence-lang-pill';
+    this.langInput.setAttribute('list', 'openmd-code-langs');
+    this.langInput.placeholder = t('code.langPlaceholder');
+    this.langInput.value = node.attrs.lang || '';
+    this.langInput.addEventListener('change', () => {
+      const pos = this.getPos();
+      if (pos === undefined) return;
+      const newLang = this.langInput.value.trim();
+      if (newLang.toLowerCase() === 'mermaid') {
+        const mermaidNode = this.view.state.schema.nodes.mermaid_block.create({
+          code: this.textarea.value,
+        });
+        this.view.dispatch(this.view.state.tr.replaceWith(pos, pos + this.node.nodeSize, mermaidNode));
+        return;
+      }
+      this.view.dispatch(
+        this.view.state.tr.setNodeMarkup(pos, undefined, { ...this.node.attrs, lang: newLang })
+      );
+    });
+
+    footer.appendChild(this.langInput);
+
+    editorWrap.append(this.pre, this.textarea);
+    body.append(this.lineNumsEl, editorWrap);
+    this.dom.append(copyBtn, body, footer);
     this.renderHighlight();
   }
 
@@ -281,14 +305,13 @@ export class MathBlockNodeView implements NodeView {
 
     this.preview = document.createElement('div');
     this.preview.className = 'math-block-preview';
-    this.preview.title = 'Click to edit LaTeX formula';
 
     const editor = document.createElement('div');
     editor.className = 'math-block-editor';
 
     const label = document.createElement('div');
     label.className = 'math-editor-label';
-    label.innerHTML = '<span>$$ LaTeX Math Block</span><span>Ctrl+Enter / Esc to close</span>';
+    label.innerHTML = '<span>$$ LaTeX</span><span>Ctrl+Enter / Esc</span>';
 
     this.textarea = document.createElement('textarea');
     this.textarea.className = 'math-block-textarea';
@@ -322,10 +345,8 @@ export class MathBlockNodeView implements NodeView {
       }
     });
 
-    editor.appendChild(label);
-    editor.appendChild(this.textarea);
-    this.dom.appendChild(this.preview);
-    this.dom.appendChild(editor);
+    editor.append(label, this.textarea);
+    this.dom.append(this.preview, editor);
 
     if (!node.attrs.latex) {
       this.dom.classList.add('editing');
@@ -335,7 +356,7 @@ export class MathBlockNodeView implements NodeView {
 
   private renderLatex(tex: string) {
     if (!tex.trim()) {
-      this.preview.innerHTML = '<span style="color:var(--muted-color);font-style:italic">Empty Math Block (click to edit)</span>';
+      this.preview.innerHTML = '<span style="color:var(--muted-color);font-style:italic">$$ LaTeX $$</span>';
       return;
     }
     try {
@@ -368,7 +389,7 @@ export class MathBlockNodeView implements NodeView {
 }
 
 // ============================================================================
-// 3. Inline Math NodeView (Live KaTeX + Inline Click-to-Edit)
+// 3. Inline Math NodeView
 // ============================================================================
 export class MathInlineNodeView implements NodeView {
   dom: HTMLElement;
@@ -421,8 +442,7 @@ export class MathInlineNodeView implements NodeView {
       }
     });
 
-    this.dom.appendChild(this.rendered);
-    this.dom.appendChild(this.input);
+    this.dom.append(this.rendered, this.input);
     this.renderLatex(node.attrs.latex || '');
   }
 
@@ -459,7 +479,7 @@ export class MathInlineNodeView implements NodeView {
 }
 
 // ============================================================================
-// 4. Mermaid Diagram NodeView (Live SVG Diagram + Toggle Source Editor)
+// 4. Mermaid Diagram NodeView (Clean Hover Edit + Live Theme Re-render!)
 // ============================================================================
 export class MermaidNodeView implements NodeView {
   dom: HTMLElement;
@@ -469,31 +489,34 @@ export class MermaidNodeView implements NodeView {
   private ctx: NodeViewContext;
   private preview: HTMLElement;
   private textarea: HTMLTextAreaElement;
+  private onDestroyCb?: () => void;
 
-  constructor(node: PMNode, view: EditorView, getPos: () => number | undefined, ctx: NodeViewContext) {
+  constructor(
+    node: PMNode,
+    view: EditorView,
+    getPos: () => number | undefined,
+    ctx: NodeViewContext,
+    onDestroy?: () => void
+  ) {
     this.node = node;
     this.view = view;
     this.getPos = getPos;
     this.ctx = ctx;
+    this.onDestroyCb = onDestroy;
 
     this.dom = document.createElement('div');
     this.dom.className = 'mermaid-widget';
     this.dom.contentEditable = 'false';
 
-    const header = document.createElement('div');
-    header.className = 'mermaid-header';
-    header.innerHTML = '<span>Mermaid Diagram</span>';
-
-    const toggleBtn = document.createElement('button');
-    toggleBtn.className = 'icon-btn';
-    toggleBtn.textContent = 'Edit Source';
-    toggleBtn.onclick = () => {
+    const editBtn = document.createElement('button');
+    editBtn.className = 'mermaid-edit-btn';
+    editBtn.innerHTML = `${svgIcon('code2', 13)}<span>Mermaid</span>`;
+    editBtn.onclick = () => {
       this.dom.classList.toggle('editing');
       if (this.dom.classList.contains('editing')) {
         this.textarea.focus();
       }
     };
-    header.appendChild(toggleBtn);
 
     this.preview = document.createElement('div');
     this.preview.className = 'mermaid-preview';
@@ -519,16 +542,18 @@ export class MermaidNodeView implements NodeView {
     });
 
     editor.appendChild(this.textarea);
-    this.dom.appendChild(header);
-    this.dom.appendChild(this.preview);
-    this.dom.appendChild(editor);
+    this.dom.append(editBtn, this.preview, editor);
 
     this.renderDiagram(node.attrs.code || '');
   }
 
+  public rerenderForTheme() {
+    this.renderDiagram(this.textarea.value || this.node.attrs.code || '');
+  }
+
   private async renderDiagram(code: string) {
     if (!code.trim()) {
-      this.preview.innerHTML = '<span style="color:var(--muted-color)">Empty Mermaid Diagram</span>';
+      this.preview.innerHTML = '<span style="color:var(--muted-color);font-size:13px">Mermaid Diagram</span>';
       return;
     }
     try {
@@ -551,6 +576,10 @@ export class MermaidNodeView implements NodeView {
     return true;
   }
 
+  destroy() {
+    this.onDestroyCb?.();
+  }
+
   stopEvent(): boolean {
     return true;
   }
@@ -561,7 +590,7 @@ export class MermaidNodeView implements NodeView {
 }
 
 // ============================================================================
-// 5. Image NodeView (Local Path Resolution + Zoom + Caption/Alt Edit)
+// 5. Image NodeView (Custom Modal Edit — Zero window.prompt!)
 // ============================================================================
 export class ImageNodeView implements NodeView {
   dom: HTMLElement;
@@ -590,41 +619,34 @@ export class ImageNodeView implements NodeView {
     const bar = document.createElement('div');
     bar.className = 'md-image-bar';
 
-    const zoom50 = document.createElement('button');
-    zoom50.className = 'table-tb-btn';
-    zoom50.textContent = '50%';
-    zoom50.onclick = () => this.setWidth('50');
-
-    const zoom75 = document.createElement('button');
-    zoom75.className = 'table-tb-btn';
-    zoom75.textContent = '75%';
-    zoom75.onclick = () => this.setWidth('75');
-
-    const zoom100 = document.createElement('button');
-    zoom100.className = 'table-tb-btn';
-    zoom100.textContent = '100%';
-    zoom100.onclick = () => this.setWidth(null);
+    const makeZoom = (label: string, w: string | null) => {
+      const b = document.createElement('button');
+      b.className = 'table-tb-btn';
+      b.textContent = label;
+      b.onclick = () => this.setWidth(w);
+      return b;
+    };
 
     const editBtn = document.createElement('button');
     editBtn.className = 'table-tb-btn';
-    editBtn.textContent = 'Edit';
+    editBtn.innerHTML = svgIcon('pencil', 13);
+    editBtn.title = t('fmt.image');
     editBtn.onclick = () => {
-      const nextSrc = window.prompt('Image URL / Path:', this.node.attrs.src || '');
-      if (nextSrc === null) return;
-      const nextAlt = window.prompt('Alt / Caption:', this.node.attrs.alt || '');
-      const pos = this.getPos();
-      if (pos !== undefined) {
-        this.view.dispatch(
-          this.view.state.tr.setNodeMarkup(pos, undefined, {
-            ...this.node.attrs,
-            src: nextSrc,
-            alt: nextAlt ?? this.node.attrs.alt,
-          })
-        );
-      }
+      showEditImageDialog(this.node.attrs.src || '', this.node.attrs.alt || '', (nextSrc, nextAlt) => {
+        const pos = this.getPos();
+        if (pos !== undefined) {
+          this.view.dispatch(
+            this.view.state.tr.setNodeMarkup(pos, undefined, {
+              ...this.node.attrs,
+              src: nextSrc,
+              alt: nextAlt,
+            })
+          );
+        }
+      });
     };
 
-    bar.append(zoom50, zoom75, zoom100, editBtn);
+    bar.append(makeZoom('50%', '50'), makeZoom('75%', '75'), makeZoom('100%', null), editBtn);
 
     this.caption = document.createElement('div');
     this.caption.className = 'md-image-caption';
@@ -678,7 +700,7 @@ export class ImageNodeView implements NodeView {
 }
 
 // ============================================================================
-// 6. Task List Item NodeView (Interactive Checkbox)
+// 6. Task List Item NodeView
 // ============================================================================
 export class TaskItemNodeView implements NodeView {
   dom: HTMLElement;
@@ -711,7 +733,6 @@ export class TaskItemNodeView implements NodeView {
 
     this.contentDOM = document.createElement('div');
     this.contentDOM.className = 'task-item-content';
-    this.contentDOM.style.flex = '1';
 
     this.dom.append(this.checkbox, this.contentDOM);
   }
@@ -726,13 +747,21 @@ export class TaskItemNodeView implements NodeView {
 }
 
 // ============================================================================
-// 7. Callout Block NodeView (Typora / GitHub Alerts with Type Switcher)
+// 7. Callout Block NodeView (Crisp SVG Icon + Custom Popover Switcher, NO <select>!)
 // ============================================================================
+const CALLOUT_META: Record<string, { icon: IconName; label: string }> = {
+  note: { icon: 'info', label: 'Note' },
+  tip: { icon: 'lightbulb', label: 'Tip' },
+  important: { icon: 'alertCircle', label: 'Important' },
+  warning: { icon: 'alertTriangle', label: 'Warning' },
+  caution: { icon: 'flame', label: 'Caution' },
+};
+
 export class CalloutNodeView implements NodeView {
   dom: HTMLElement;
   contentDOM: HTMLElement;
   private node: PMNode;
-  private select: HTMLSelectElement;
+  private headerBtn: HTMLButtonElement;
 
   constructor(node: PMNode, view: EditorView, getPos: () => number | undefined) {
     this.node = node;
@@ -743,45 +772,52 @@ export class CalloutNodeView implements NodeView {
     header.className = 'callout-header';
     header.contentEditable = 'false';
 
-    this.select = document.createElement('select');
-    this.select.className = 'callout-type-select';
-    for (const [val, label] of [
-      ['note', 'ℹ️ NOTE'],
-      ['tip', '💡 TIP'],
-      ['important', '❗ IMPORTANT'],
-      ['warning', '⚠️ WARNING'],
-      ['caution', '🔥 CAUTION'],
-    ]) {
-      const opt = document.createElement('option');
-      opt.value = val;
-      opt.textContent = label;
-      if (val === (node.attrs.kind || 'note')) opt.selected = true;
-      this.select.appendChild(opt);
-    }
+    this.headerBtn = document.createElement('button');
+    this.headerBtn.type = 'button';
+    this.headerBtn.className = 'callout-title-btn';
+    this.renderHeader(node.attrs.kind || 'note');
 
-    this.select.addEventListener('change', () => {
-      const pos = getPos();
-      if (pos !== undefined) {
-        view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { kind: this.select.value }));
-      }
-    });
+    this.headerBtn.onclick = (e) => {
+      e.stopPropagation();
+      const rect = this.headerBtn.getBoundingClientRect();
+      showContextMenu(
+        rect.left,
+        rect.bottom + 4,
+        Object.entries(CALLOUT_META).map(([kind, meta]) => ({
+          label: `${svgIcon(meta.icon, 14)} ${meta.label}`,
+          action: () => {
+            const pos = getPos();
+            if (pos !== undefined) {
+              view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { kind }));
+            }
+          },
+        }))
+      );
+    };
 
-    header.appendChild(this.select);
+    header.appendChild(this.headerBtn);
     this.contentDOM = document.createElement('div');
+    this.contentDOM.className = 'callout-body';
     this.dom.append(header, this.contentDOM);
+  }
+
+  private renderHeader(kind: string) {
+    const meta = CALLOUT_META[kind] || CALLOUT_META.note;
+    this.headerBtn.innerHTML = `${svgIcon(meta.icon, 15)}<span>${meta.label}</span>`;
   }
 
   update(node: PMNode): boolean {
     if (node.type !== this.node.type) return false;
     this.node = node;
-    this.dom.className = `callout-block callout-${node.attrs.kind || 'note'}`;
-    this.select.value = node.attrs.kind || 'note';
+    const kind = node.attrs.kind || 'note';
+    this.dom.className = `callout-block callout-${kind}`;
+    this.renderHeader(kind);
     return true;
   }
 }
 
 // ============================================================================
-// 8. Front Matter NodeView (Editable YAML Card)
+// 8. Front Matter NodeView (Quiet Editorial YAML Metadata Block)
 // ============================================================================
 export class FrontMatterNodeView implements NodeView {
   dom: HTMLElement;
@@ -794,9 +830,9 @@ export class FrontMatterNodeView implements NodeView {
     this.dom.className = 'frontmatter-widget';
     this.dom.contentEditable = 'false';
 
-    const header = document.createElement('div');
-    header.className = 'frontmatter-header';
-    header.innerHTML = '<span>YAML Front Matter</span>';
+    const badge = document.createElement('span');
+    badge.className = 'frontmatter-badge';
+    badge.textContent = 'YAML';
 
     this.textarea = document.createElement('textarea');
     this.textarea.className = 'frontmatter-textarea';
@@ -815,7 +851,7 @@ export class FrontMatterNodeView implements NodeView {
       }
     });
 
-    this.dom.append(header, this.textarea);
+    this.dom.append(badge, this.textarea);
   }
 
   update(node: PMNode): boolean {
@@ -838,7 +874,7 @@ export class FrontMatterNodeView implements NodeView {
 }
 
 // ============================================================================
-// 9. Live [TOC] Block NodeView
+// 9. Live [TOC] Block NodeView (Book-Index Editorial Style)
 // ============================================================================
 export class TocBlockNodeView implements NodeView {
   dom: HTMLElement;
@@ -849,15 +885,16 @@ export class TocBlockNodeView implements NodeView {
   constructor(ctx: NodeViewContext, onDestroy?: () => void) {
     this.ctx = ctx;
     this.onDestroyCb = onDestroy;
-    this.dom = document.createElement('div');
+    this.dom = document.createElement('nav');
     this.dom.className = 'toc-widget';
     this.dom.contentEditable = 'false';
 
     const title = document.createElement('div');
     title.className = 'toc-widget-title';
-    title.textContent = 'Table of Contents';
+    title.textContent = 'CONTENTS';
 
     this.listEl = document.createElement('div');
+    this.listEl.className = 'toc-widget-list';
     this.dom.append(title, this.listEl);
     this.refresh();
   }
@@ -866,13 +903,13 @@ export class TocBlockNodeView implements NodeView {
     const headings = this.ctx.getOutline();
     this.listEl.innerHTML = '';
     if (headings.length === 0) {
-      this.listEl.innerHTML = '<div style="color:var(--muted-color);font-size:12.5px">Add headings (# Heading) to populate TOC</div>';
+      this.listEl.innerHTML = `<div class="toc-empty">${t('sidebar.emptyOutline')}</div>`;
       return;
     }
     headings.forEach((h, idx) => {
       const a = document.createElement('a');
-      a.className = 'toc-widget-item';
-      a.style.paddingLeft = `${(h.level - 1) * 16 + 4}px`;
+      a.className = `toc-widget-item toc-lvl-${Math.min(6, h.level)}`;
+      a.style.paddingLeft = `${(h.level - 1) * 14 + 8}px`;
       a.textContent = h.text;
       a.onclick = (e) => {
         e.preventDefault();

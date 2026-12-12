@@ -52,6 +52,9 @@ import {
   type NodeViewContext,
 } from './nodeViews';
 import { bridge, type EmojiEntry, type HeadingItem } from '../bridge';
+import { t } from '../i18n';
+import { svgIcon, type IconName } from '../ui/icons';
+import { showInsertLinkDialog } from '../ui/dialogs';
 
 const S = typoraSchema;
 
@@ -66,6 +69,7 @@ export interface FindState {
 
 const findPluginKey = new PluginKey<FindState>('openmd-find');
 const focusPluginKey = new PluginKey('openmd-focus-mode');
+const placeholderPluginKey = new PluginKey('openmd-placeholder');
 
 function computeMatches(doc: EditorState['doc'], opts: Omit<FindState, 'matches' | 'activeIndex'>) {
   const matches: Array<{ from: number; to: number }> = [];
@@ -150,6 +154,38 @@ function createFocusModePlugin() {
   });
 }
 
+function createPlaceholderPlugin() {
+  return new Plugin({
+    key: placeholderPluginKey,
+    props: {
+      decorations(state) {
+        const doc = state.doc;
+        if (
+          doc.childCount === 1 &&
+          doc.firstChild?.type === S.nodes.paragraph &&
+          doc.firstChild.content.size === 0
+        ) {
+          return DecorationSet.create(doc, [
+            Decoration.node(0, doc.firstChild.nodeSize, {
+              class: 'is-editor-empty',
+              'data-placeholder': t('editor.placeholder'),
+            }),
+          ]);
+        }
+        return DecorationSet.empty;
+      },
+    },
+  });
+}
+
+interface SlashCommandItem {
+  id: string;
+  icon: IconName;
+  labelKey: string;
+  keywords: string;
+  run: () => void;
+}
+
 export interface WysiwygOptions {
   mount: HTMLElement;
   scrollContainer: HTMLElement;
@@ -172,11 +208,19 @@ export class WysiwygEditor {
   private opts: WysiwygOptions;
   private outline: HeadingItem[] = [];
   private tocViews = new Set<TocBlockNodeView>();
+  private mermaidViews = new Set<MermaidNodeView>();
   private tableToolbar: HTMLElement;
+  private bubbleMenu: HTMLElement;
+  private linkPopover: HTMLElement;
+  private activeLinkRange: { from: number; to: number; href: string; text: string } | null = null;
   private emojiPopup: HTMLElement;
   private emojiItems: EmojiEntry[] = [];
   private emojiActiveIdx = 0;
   private emojiRange: { from: number; to: number } | null = null;
+  private slashPopup: HTMLElement;
+  private slashItems: SlashCommandItem[] = [];
+  private slashActiveIdx = 0;
+  private slashRange: { from: number; to: number } | null = null;
   private suppressChange = false;
 
   constructor(opts: WysiwygOptions) {
@@ -185,9 +229,39 @@ export class WysiwygEditor {
     this.tableToolbar = this.createTableToolbar();
     document.body.appendChild(this.tableToolbar);
 
+    this.bubbleMenu = this.createBubbleMenu();
+    document.body.appendChild(this.bubbleMenu);
+
+    this.linkPopover = document.createElement('div');
+    this.linkPopover.className = 'link-popover';
+    document.body.appendChild(this.linkPopover);
+
     this.emojiPopup = document.createElement('div');
     this.emojiPopup.className = 'emoji-popup';
     document.body.appendChild(this.emojiPopup);
+
+    this.slashPopup = document.createElement('div');
+    this.slashPopup.className = 'slash-popup';
+    document.body.appendChild(this.slashPopup);
+
+    // Dismiss floating popovers on outside click or scroll
+    opts.scrollContainer.addEventListener(
+      'scroll',
+      () => {
+        this.hideLinkPopover();
+        this.hideBubbleMenu();
+      },
+      { passive: true }
+    );
+    document.addEventListener('mousedown', (e) => {
+      const target = e.target as Node;
+      if (!this.linkPopover.contains(target) && !this.opts.mount.contains(target)) {
+        this.hideLinkPopover();
+      }
+      if (!this.slashPopup.contains(target) && !this.opts.mount.contains(target)) {
+        this.hideSlashPopup();
+      }
+    });
 
     const doc = parseMarkdownToDoc(opts.initialMarkdown);
     this.outline = this.extractHeadingsFromDoc(doc);
@@ -208,7 +282,11 @@ export class WysiwygEditor {
         code_block: (node, view, getPos) => new CodeFenceNodeView(node, view, getPos, nvCtx),
         math_block: (node, view, getPos) => new MathBlockNodeView(node, view, getPos),
         math_inline: (node, view, getPos) => new MathInlineNodeView(node, view, getPos),
-        mermaid_block: (node, view, getPos) => new MermaidNodeView(node, view, getPos, nvCtx),
+        mermaid_block: (node, view, getPos) => {
+          const mv = new MermaidNodeView(node, view, getPos, nvCtx, () => this.mermaidViews.delete(mv));
+          this.mermaidViews.add(mv);
+          return mv;
+        },
         image: (node, view, getPos) => new ImageNodeView(node, view, getPos, nvCtx),
         task_item: (node, view, getPos) => new TaskItemNodeView(node, view, getPos),
         callout: (node, view, getPos) => new CalloutNodeView(node, view, getPos),
@@ -230,7 +308,9 @@ export class WysiwygEditor {
         }
 
         this.updateTableToolbar();
+        this.updateBubbleMenu();
         this.checkEmojiTrigger();
+        this.checkSlashTrigger();
 
         if (this.opts.isTypewriterMode() && (tr.selectionSet || tr.docChanged)) {
           this.centerCursorTypewriter();
@@ -239,21 +319,57 @@ export class WysiwygEditor {
       handleDOMEvents: {
         contextmenu: (_view, event) => {
           event.preventDefault();
+          this.hideBubbleMenu();
           this.opts.onContextMenu(event, isInTable(this.view.state));
           return true;
         },
         click: (_view, event) => {
           const target = event.target as HTMLElement | null;
           const anchor = target?.closest('a') as HTMLAnchorElement | null;
-          if (anchor && (event.ctrlKey || event.metaKey)) {
+          if (anchor && !anchor.closest('.toc-widget')) {
+            const href = anchor.getAttribute('href') || '';
+            if (event.ctrlKey || event.metaKey) {
+              event.preventDefault();
+              if (href) this.opts.onLinkClick(href);
+              return true;
+            }
             event.preventDefault();
-            const href = anchor.getAttribute('href');
-            if (href) this.opts.onLinkClick(href);
-            return true;
+            this.showLinkPopoverForAnchor(anchor, href);
+            return false;
           }
+          this.hideLinkPopover();
           return false;
         },
         keydown: (_view, event) => {
+          // Slash Command navigation
+          if (this.slashPopup.classList.contains('visible')) {
+            if (event.key === 'ArrowDown') {
+              event.preventDefault();
+              this.slashActiveIdx = (this.slashActiveIdx + 1) % Math.max(1, this.slashItems.length);
+              this.renderSlashPopup();
+              return true;
+            }
+            if (event.key === 'ArrowUp') {
+              event.preventDefault();
+              this.slashActiveIdx =
+                (this.slashActiveIdx - 1 + this.slashItems.length) % Math.max(1, this.slashItems.length);
+              this.renderSlashPopup();
+              return true;
+            }
+            if (event.key === 'Enter' || event.key === 'Tab') {
+              event.preventDefault();
+              const chosen = this.slashItems[this.slashActiveIdx];
+              if (chosen) this.executeSlashCommand(chosen);
+              return true;
+            }
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              this.hideSlashPopup();
+              return true;
+            }
+          }
+
+          // Emoji autocomplete navigation
           if (this.emojiPopup.classList.contains('visible')) {
             if (event.key === 'ArrowDown') {
               event.preventDefault();
@@ -355,9 +471,27 @@ export class WysiwygEditor {
         dropCursor(),
         gapCursor(),
         createFocusModePlugin(),
+        createPlaceholderPlugin(),
         createFindPlugin(),
       ],
     });
+  }
+
+  public refreshTheme() {
+    this.mermaidViews.forEach((mv) => mv.rerenderForTheme());
+  }
+
+  public refreshLabels() {
+    this.tableToolbar.remove();
+    this.tableToolbar = this.createTableToolbar();
+    document.body.appendChild(this.tableToolbar);
+
+    this.bubbleMenu.remove();
+    this.bubbleMenu = this.createBubbleMenu();
+    document.body.appendChild(this.bubbleMenu);
+
+    // Refresh empty placeholder text
+    this.view.dispatch(this.view.state.tr);
   }
 
   public getMarkdown(): string {
@@ -367,6 +501,7 @@ export class WysiwygEditor {
   public setMarkdown(markdown: string, smartPunctuation = false) {
     this.suppressChange = true;
     const doc = parseMarkdownToDoc(markdown);
+    this.outline = this.extractHeadingsFromDoc(doc);
     this.view.updateState(this.createState(doc, smartPunctuation));
     this.suppressChange = false;
     this.refreshOutline();
@@ -470,7 +605,9 @@ export class WysiwygEditor {
   }
 
   public insertInlineMath(latex = 'x^2 + y^2 = z^2') {
-    const node = S.nodes.math_inline.create({ latex });
+    const { from, to, empty } = this.view.state.selection;
+    const selected = empty ? latex : this.view.state.doc.textBetween(from, to, ' ');
+    const node = S.nodes.math_inline.create({ latex: selected || latex });
     this.view.dispatch(this.view.state.tr.replaceSelectionWith(node).scrollIntoView());
     this.view.focus();
   }
@@ -613,7 +750,6 @@ export class WysiwygEditor {
     if (!fs || fs.matches.length === 0) return 0;
     const count = fs.matches.length;
     let tr = this.view.state.tr;
-    // Apply in reverse order so positions stay valid
     for (let i = fs.matches.length - 1; i >= 0; i--) {
       const m = fs.matches[i];
       tr = tr.insertText(replacement, m.from, m.to);
@@ -684,32 +820,40 @@ export class WysiwygEditor {
     }
   }
 
+  // ============================================================================
+  // Vector-Icon Table Floating Toolbar
+  // ============================================================================
   private createTableToolbar(): HTMLElement {
     const bar = document.createElement('div');
     bar.className = 'table-floating-toolbar';
-    const btns: Array<[string, string, () => void]> = [
-      ['+Row↑', 'Add row above', this.tableAddRowBefore],
-      ['+Row↓', 'Add row below', this.tableAddRowAfter],
-      ['-Row', 'Delete row', this.tableDeleteRow],
-      ['+Col←', 'Add col left', this.tableAddColBefore],
-      ['+Col→', 'Add col right', this.tableAddColAfter],
-      ['-Col', 'Delete col', this.tableDeleteCol],
-      ['⫷', 'Align Left', () => this.tableAlign('left')],
-      ['☰', 'Align Center', () => this.tableAlign('center')],
-      ['⫸', 'Align Right', () => this.tableAlign('right')],
-      ['🗑', 'Delete Table', this.tableDelete],
+    const btns: Array<[IconName, string, () => void, boolean?]> = [
+      ['rowBefore', t('table.addRowBefore'), this.tableAddRowBefore],
+      ['rowAfter', t('table.addRowAfter'), this.tableAddRowAfter],
+      ['rowDelete', t('table.deleteRow'), this.tableDeleteRow],
+      ['colBefore', t('table.addColBefore'), this.tableAddColBefore],
+      ['colAfter', t('table.addColAfter'), this.tableAddColAfter],
+      ['colDelete', t('table.deleteCol'), this.tableDeleteCol],
+      ['alignLeft', t('table.alignLeft'), () => this.tableAlign('left')],
+      ['alignCenter', t('table.alignCenter'), () => this.tableAlign('center')],
+      ['alignRight', t('table.alignRight'), () => this.tableAlign('right')],
+      ['trash2', t('table.deleteTable'), this.tableDelete, true],
     ];
-    for (const [label, title, fn] of btns) {
+    btns.forEach(([ic, title, fn, danger], idx) => {
+      if (idx === 3 || idx === 6 || idx === 9) {
+        const div = document.createElement('span');
+        div.className = 'tb-divider';
+        bar.appendChild(div);
+      }
       const b = document.createElement('button');
-      b.className = 'table-tb-btn';
-      b.textContent = label;
+      b.className = `table-tb-btn${danger ? ' danger' : ''}`;
+      b.innerHTML = svgIcon(ic, 14);
       b.title = title;
       b.onmousedown = (e) => {
         e.preventDefault();
         fn();
       };
       bar.appendChild(b);
-    }
+    });
     return bar;
   }
 
@@ -720,14 +864,263 @@ export class WysiwygEditor {
     }
     try {
       const coords = this.view.coordsAtPos(this.view.state.selection.from);
-      this.tableToolbar.style.left = `${Math.max(12, Math.min(window.innerWidth - 420, coords.left))}px`;
-      this.tableToolbar.style.top = `${Math.max(72, coords.top - 42)}px`;
+      this.tableToolbar.style.left = `${Math.max(12, Math.min(window.innerWidth - 360, coords.left))}px`;
+      this.tableToolbar.style.top = `${Math.max(76, coords.top - 44)}px`;
       this.tableToolbar.classList.add('visible');
     } catch {
       this.tableToolbar.classList.remove('visible');
     }
   }
 
+  // ============================================================================
+  // Selection Floating Bubble Menu (划词格式胶囊条)
+  // ============================================================================
+  private createBubbleMenu(): HTMLElement {
+    const bar = document.createElement('div');
+    bar.className = 'selection-bubble-menu';
+    const items: Array<[string, IconName, string, () => void]> = [
+      ['strong', 'bold', `${t('fmt.bold')} (Ctrl+B)`, () => this.toggleMarkByName('strong')],
+      ['em', 'italic', `${t('fmt.italic')} (Ctrl+I)`, () => this.toggleMarkByName('em')],
+      ['underline', 'underline', `${t('fmt.underline')} (Ctrl+U)`, () => this.toggleMarkByName('underline')],
+      ['strike', 'strikethrough', `${t('fmt.strike')} (Alt+Shift+5)`, () => this.toggleMarkByName('strike')],
+      ['code', 'code', `${t('fmt.code')} (Ctrl+Shift+\`)`, () => this.toggleMarkByName('code')],
+      ['highlight', 'highlighter', t('fmt.highlight'), () => this.toggleMarkByName('highlight')],
+      ['link', 'link', `${t('fmt.link')} (Ctrl+K)`, () => {
+        showInsertLinkDialog(this.getSelectedPlainText(), (href, text) => this.insertLink(href, text));
+      }],
+      ['math', 'sigma', t('fmt.inlineMath'), () => this.insertInlineMath()],
+    ];
+
+    for (const [markKey, ic, title, fn] of items) {
+      const btn = document.createElement('button');
+      btn.className = 'bubble-btn';
+      btn.dataset.mark = markKey;
+      btn.innerHTML = svgIcon(ic, 14);
+      btn.title = title;
+      btn.onmousedown = (e) => {
+        e.preventDefault();
+        fn();
+      };
+      bar.appendChild(btn);
+    }
+    return bar;
+  }
+
+  private updateBubbleMenu() {
+    const { from, to, empty } = this.view.state.selection;
+    if (empty || to - from < 1 || isInTable(this.view.state)) {
+      this.hideBubbleMenu();
+      return;
+    }
+    // Skip if inside code block
+    if (this.view.state.selection.$from.parent.type === S.nodes.code_block) {
+      this.hideBubbleMenu();
+      return;
+    }
+    try {
+      const start = this.view.coordsAtPos(from);
+      const end = this.view.coordsAtPos(to);
+      const centerX = (start.left + end.right) / 2;
+      const topY = Math.min(start.top, end.top) - 44;
+
+      // Highlight active marks
+      const buttons = this.bubbleMenu.querySelectorAll<HTMLButtonElement>('.bubble-btn');
+      buttons.forEach((b) => {
+        const mk = b.dataset.mark;
+        const markType = mk ? S.marks[mk] : undefined;
+        const active = markType ? this.view.state.doc.rangeHasMark(from, to, markType) : false;
+        b.classList.toggle('active', active);
+      });
+
+      this.bubbleMenu.classList.add('visible');
+      const rect = this.bubbleMenu.getBoundingClientRect();
+      this.bubbleMenu.style.left = `${Math.max(12, Math.min(window.innerWidth - rect.width - 12, centerX - rect.width / 2))}px`;
+      this.bubbleMenu.style.top = `${Math.max(76, topY)}px`;
+    } catch {
+      this.hideBubbleMenu();
+    }
+  }
+
+  private hideBubbleMenu() {
+    this.bubbleMenu.classList.remove('visible');
+  }
+
+  // ============================================================================
+  // Inline Link Popover (Open / Edit / Unlink)
+  // ============================================================================
+  private showLinkPopoverForAnchor(anchor: HTMLAnchorElement, href: string) {
+    const pos = this.view.posAtDOM(anchor, 0);
+    const $pos = this.view.state.doc.resolve(Math.min(pos + 1, this.view.state.doc.content.size));
+    const linkMark = $pos.marks().find((m) => m.type === S.marks.link);
+
+    // Find full link range
+    let from = pos;
+    let to = pos + (anchor.textContent?.length || 0);
+    if (linkMark) {
+      const parentStart = $pos.start();
+      const parent = $pos.parent;
+      let offset = 0;
+      parent.forEach((child) => {
+        const cFrom = parentStart + offset;
+        const cTo = cFrom + child.nodeSize;
+        if (cFrom <= pos + 1 && cTo >= pos && child.marks.some((m) => m.eq(linkMark))) {
+          from = cFrom;
+          to = cTo;
+        }
+        offset += child.nodeSize;
+      });
+    }
+    const text = anchor.textContent || href;
+    this.activeLinkRange = { from, to, href, text };
+
+    this.linkPopover.innerHTML = '';
+    const urlSpan = document.createElement('span');
+    urlSpan.className = 'link-popover-url';
+    urlSpan.textContent = href;
+    urlSpan.title = href;
+
+    const openBtn = document.createElement('button');
+    openBtn.className = 'table-tb-btn';
+    openBtn.innerHTML = svgIcon('externalLink', 13);
+    openBtn.title = t('link.open');
+    openBtn.onclick = () => {
+      this.hideLinkPopover();
+      this.opts.onLinkClick(href);
+    };
+
+    const editBtn = document.createElement('button');
+    editBtn.className = 'table-tb-btn';
+    editBtn.innerHTML = svgIcon('pencil', 13);
+    editBtn.title = t('link.edit');
+    editBtn.onclick = () => {
+      const range = this.activeLinkRange;
+      this.hideLinkPopover();
+      if (!range) return;
+      showInsertLinkDialog(
+        range.text,
+        (newHref, newText) => {
+          const mark = S.marks.link.create({ href: newHref, title: '' });
+          this.view.dispatch(
+            this.view.state.tr.replaceWith(range.from, range.to, S.text(newText, [mark]))
+          );
+          this.view.focus();
+        },
+        range.href
+      );
+    };
+
+    const unlinkBtn = document.createElement('button');
+    unlinkBtn.className = 'table-tb-btn danger';
+    unlinkBtn.innerHTML = svgIcon('unlink', 13);
+    unlinkBtn.title = t('link.unlink');
+    unlinkBtn.onclick = () => {
+      const range = this.activeLinkRange;
+      this.hideLinkPopover();
+      if (!range) return;
+      this.view.dispatch(this.view.state.tr.removeMark(range.from, range.to, S.marks.link));
+      this.view.focus();
+    };
+
+    this.linkPopover.append(urlSpan, openBtn, editBtn, unlinkBtn);
+    const rect = anchor.getBoundingClientRect();
+    this.linkPopover.style.left = `${Math.max(12, Math.min(window.innerWidth - 320, rect.left))}px`;
+    this.linkPopover.style.top = `${Math.min(window.innerHeight - 60, rect.bottom + 6)}px`;
+    this.linkPopover.classList.add('visible');
+  }
+
+  private hideLinkPopover() {
+    this.linkPopover.classList.remove('visible');
+    this.activeLinkRange = null;
+  }
+
+  // ============================================================================
+  // Slash Command Menu (`/` 快捷插入菜单)
+  // ============================================================================
+  private getAllSlashCommands(): SlashCommandItem[] {
+    return [
+      { id: 'h1', icon: 'heading1', labelKey: 'slash.h1', keywords: 'h1 heading 标题 1', run: () => this.setHeading(1) },
+      { id: 'h2', icon: 'heading2', labelKey: 'slash.h2', keywords: 'h2 heading 标题 2', run: () => this.setHeading(2) },
+      { id: 'h3', icon: 'heading3', labelKey: 'slash.h3', keywords: 'h3 heading 标题 3', run: () => this.setHeading(3) },
+      { id: 'table', icon: 'table', labelKey: 'slash.table', keywords: 'table 表格', run: () => this.insertTable(3, 3) },
+      { id: 'code', icon: 'code2', labelKey: 'slash.code', keywords: 'code fence 代码块', run: () => this.insertCodeFence('rust') },
+      { id: 'math', icon: 'sigma', labelKey: 'slash.math', keywords: 'math latex 公式', run: () => this.insertMathBlock() },
+      { id: 'mermaid', icon: 'gitBranch', labelKey: 'slash.mermaid', keywords: 'mermaid diagram 图表 流程图', run: () => this.insertMermaidBlock() },
+      { id: 'callout', icon: 'lightbulb', labelKey: 'slash.callout', keywords: 'callout alert tip note 提示', run: () => this.insertCallout('tip') },
+      { id: 'quote', icon: 'quote', labelKey: 'slash.quote', keywords: 'quote blockquote 引用', run: () => this.toggleBlockquote() },
+      { id: 'task', icon: 'checkSquare', labelKey: 'slash.task', keywords: 'task todo checkbox 任务', run: () => this.insertTaskList() },
+      { id: 'toc', icon: 'listTree', labelKey: 'slash.toc', keywords: 'toc contents 目录', run: () => this.insertToc() },
+      { id: 'hr', icon: 'minus', labelKey: 'slash.hr', keywords: 'hr divider line 分割线', run: () => this.insertHorizontalRule() },
+    ];
+  }
+
+  private checkSlashTrigger() {
+    const { $from, empty } = this.view.state.selection;
+    if (!empty || $from.parent.type !== S.nodes.paragraph) {
+      this.hideSlashPopup();
+      return;
+    }
+    const textBefore = $from.parent.textBetween(0, $from.parentOffset, '\n', '\0');
+    const m = textBefore.match(/^\/([a-zA-Z0-9\u4E00-\u9FFF]*)$/);
+    if (!m) {
+      this.hideSlashPopup();
+      return;
+    }
+    const q = m[1].toLowerCase();
+    const filtered = this.getAllSlashCommands().filter(
+      (item) =>
+        !q ||
+        item.keywords.toLowerCase().includes(q) ||
+        t(item.labelKey).toLowerCase().includes(q)
+    );
+    if (filtered.length === 0) {
+      this.hideSlashPopup();
+      return;
+    }
+    this.slashItems = filtered;
+    this.slashActiveIdx = 0;
+    this.slashRange = { from: $from.pos - m[0].length, to: $from.pos };
+
+    try {
+      const coords = this.view.coordsAtPos($from.pos);
+      this.slashPopup.style.left = `${Math.min(window.innerWidth - 250, coords.left)}px`;
+      this.slashPopup.style.top = `${Math.min(window.innerHeight - 280, coords.bottom + 6)}px`;
+      this.slashPopup.classList.add('visible');
+      this.renderSlashPopup();
+    } catch {
+      this.hideSlashPopup();
+    }
+  }
+
+  private renderSlashPopup() {
+    this.slashPopup.innerHTML = '';
+    this.slashItems.forEach((item, idx) => {
+      const row = document.createElement('div');
+      row.className = `slash-option${idx === this.slashActiveIdx ? ' active' : ''}`;
+      row.innerHTML = `<span class="slash-option-icon">${svgIcon(item.icon, 14)}</span><span>${t(item.labelKey)}</span>`;
+      row.onmousedown = (e) => {
+        e.preventDefault();
+        this.executeSlashCommand(item);
+      };
+      this.slashPopup.appendChild(row);
+    });
+  }
+
+  private executeSlashCommand(item: SlashCommandItem) {
+    if (this.slashRange) {
+      this.view.dispatch(this.view.state.tr.delete(this.slashRange.from, this.slashRange.to));
+    }
+    this.hideSlashPopup();
+    item.run();
+  }
+
+  private hideSlashPopup() {
+    this.slashPopup.classList.remove('visible');
+    this.slashRange = null;
+  }
+
+  // ============================================================================
+  // Emoji Autocomplete
+  // ============================================================================
   private async checkEmojiTrigger() {
     const { $from, empty } = this.view.state.selection;
     if (!empty || !$from.parent.isTextblock) {
@@ -806,7 +1199,10 @@ export class WysiwygEditor {
 
   public destroy() {
     this.tableToolbar.remove();
+    this.bubbleMenu.remove();
+    this.linkPopover.remove();
     this.emojiPopup.remove();
+    this.slashPopup.remove();
     this.view.destroy();
   }
 }

@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import { bridge, isTauri, type QuickOpenEntry } from '../bridge';
+import { svgIcon } from './icons';
 
 export function showQuickOpenModal(
   workspaceRoot: string | null,
@@ -42,7 +43,7 @@ export function showQuickOpenModal(
     entries.forEach((entry, idx) => {
       const row = document.createElement('div');
       row.className = `quick-open-item${idx === activeIdx ? ' active' : ''}`;
-      row.innerHTML = `<span>📄 ${entry.name}</span><span class="quick-open-rel">${entry.relative_path}</span>`;
+      row.innerHTML = `<span style="display:inline-flex;align-items:center;gap:7px">${svgIcon('fileText', 14)}<span>${entry.name}</span></span><span class="quick-open-rel">${entry.relative_path}</span>`;
       row.onclick = () => {
         close();
         onSelectFile(entry.path);

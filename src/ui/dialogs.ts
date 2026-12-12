@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import { bridge, isTauri, type ExportFormat } from '../bridge';
+import { svgIcon } from './icons';
 
 let toastContainer: HTMLElement | null = null;
 
@@ -13,7 +14,10 @@ export function showToast(message: string, duration = 2400) {
   el.className = 'toast';
   el.textContent = message;
   toastContainer.appendChild(el);
-  setTimeout(() => el.remove(), duration);
+  setTimeout(() => {
+    el.classList.add('toast-out');
+    setTimeout(() => el.remove(), 180);
+  }, duration);
 }
 
 export function openModal(title: string, bodyEl: HTMLElement, footerButtons?: HTMLElement[], extraClass = ''): () => void {
@@ -29,7 +33,7 @@ export function openModal(title: string, bodyEl: HTMLElement, footerButtons?: HT
   titleSpan.textContent = title;
   const closeBtn = document.createElement('button');
   closeBtn.className = 'icon-btn';
-  closeBtn.textContent = '✕';
+  closeBtn.innerHTML = svgIcon('x', 15);
 
   const close = () => {
     document.removeEventListener('keydown', escHandler);
@@ -64,6 +68,89 @@ export function openModal(title: string, bodyEl: HTMLElement, footerButtons?: HT
   return close;
 }
 
+/** Custom themed Confirm Dialog replacing native window.confirm() */
+export function showConfirmDialog(opts: {
+  title: string;
+  message: string;
+  confirmText?: string;
+  cancelText?: string;
+  danger?: boolean;
+}): Promise<boolean> {
+  return new Promise((resolve) => {
+    let resolved = false;
+    const finish = (val: boolean) => {
+      if (resolved) return;
+      resolved = true;
+      close();
+      resolve(val);
+    };
+
+    const body = document.createElement('div');
+    body.style.fontSize = '13.5px';
+    body.style.lineHeight = '1.65';
+    body.style.color = 'var(--text-color)';
+    body.textContent = opts.message;
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.className = 'secondary-btn';
+    cancelBtn.textContent = opts.cancelText || t('common.cancel');
+    cancelBtn.onclick = () => finish(false);
+
+    const okBtn = document.createElement('button');
+    okBtn.className = opts.danger ? 'danger-btn' : 'primary-btn';
+    okBtn.textContent = opts.confirmText || t('common.confirm');
+    okBtn.onclick = () => finish(true);
+
+    const close = openModal(opts.title, body, [cancelBtn, okBtn], 'compact-modal');
+    setTimeout(() => okBtn.focus(), 20);
+  });
+}
+
+/** Custom themed Image Edit Dialog replacing native window.prompt() */
+export function showEditImageDialog(
+  initialSrc: string,
+  initialAlt: string,
+  onConfirm: (src: string, alt: string) => void
+) {
+  const body = document.createElement('div');
+  body.innerHTML = `
+    <div class="form-field">
+      <label>${t('dialog.imagePath')}</label>
+      <input id="edit-img-src" type="text" placeholder="${t('dialog.imagePathPlaceholder')}" />
+    </div>
+    <div class="form-field">
+      <label>${t('dialog.imageAlt')}</label>
+      <input id="edit-img-alt" type="text" placeholder="${t('dialog.imageAltPlaceholder')}" />
+    </div>
+  `;
+  const srcInput = body.querySelector('#edit-img-src') as HTMLInputElement;
+  const altInput = body.querySelector('#edit-img-alt') as HTMLInputElement;
+  srcInput.value = initialSrc;
+  altInput.value = initialAlt;
+
+  const cancelBtn = document.createElement('button');
+  cancelBtn.className = 'secondary-btn';
+  cancelBtn.textContent = t('common.cancel');
+
+  const okBtn = document.createElement('button');
+  okBtn.className = 'primary-btn';
+  okBtn.textContent = t('common.confirm');
+
+  const close = openModal(t('fmt.image'), body, [cancelBtn, okBtn]);
+  setTimeout(() => srcInput.focus(), 20);
+
+  const submit = () => {
+    const src = srcInput.value.trim();
+    if (!src) return;
+    close();
+    onConfirm(src, altInput.value.trim());
+  };
+  srcInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+  altInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+  cancelBtn.onclick = close;
+  okBtn.onclick = submit;
+}
+
 export function showInsertTableDialog(onConfirm: (rows: number, cols: number) => void) {
   const body = document.createElement('div');
   body.innerHTML = `
@@ -85,7 +172,7 @@ export function showInsertTableDialog(onConfirm: (rows: number, cols: number) =>
   okBtn.className = 'primary-btn';
   okBtn.textContent = t('common.confirm');
 
-  const close = openModal(t('para.table'), body, [cancelBtn, okBtn]);
+  const close = openModal(t('para.table'), body, [cancelBtn, okBtn], 'compact-modal');
   cancelBtn.onclick = close;
   okBtn.onclick = () => {
     const rows = Math.max(2, parseInt((body.querySelector('#tbl-rows') as HTMLInputElement).value, 10) || 3);
@@ -95,7 +182,11 @@ export function showInsertTableDialog(onConfirm: (rows: number, cols: number) =>
   };
 }
 
-export function showInsertLinkDialog(initialText: string, onConfirm: (href: string, text: string) => void) {
+export function showInsertLinkDialog(
+  initialText: string,
+  onConfirm: (href: string, text: string) => void,
+  initialHref = ''
+) {
   const body = document.createElement('div');
   body.innerHTML = `
     <div class="form-field">
@@ -108,6 +199,8 @@ export function showInsertLinkDialog(initialText: string, onConfirm: (href: stri
     </div>
   `;
   (body.querySelector('#lnk-text') as HTMLInputElement).value = initialText;
+  const hrefInput = body.querySelector('#lnk-href') as HTMLInputElement;
+  hrefInput.value = initialHref;
 
   const cancelBtn = document.createElement('button');
   cancelBtn.className = 'secondary-btn';
@@ -117,9 +210,11 @@ export function showInsertLinkDialog(initialText: string, onConfirm: (href: stri
   okBtn.className = 'primary-btn';
   okBtn.textContent = t('common.confirm');
 
-  const close = openModal(t('fmt.link'), body, [cancelBtn, okBtn]);
-  const hrefInput = body.querySelector('#lnk-href') as HTMLInputElement;
-  setTimeout(() => hrefInput.focus(), 20);
+  const close = openModal(t('fmt.link'), body, [cancelBtn, okBtn], 'compact-modal');
+  setTimeout(() => {
+    hrefInput.focus();
+    hrefInput.select();
+  }, 20);
 
   const submit = () => {
     const href = hrefInput.value.trim();
@@ -200,7 +295,7 @@ export function showInsertImageDialog(
   okBtn.className = 'primary-btn';
   okBtn.textContent = t('common.confirm');
 
-  const close = openModal(t('fmt.image'), body, [cancelBtn, okBtn]);
+  const close = openModal(t('fmt.image'), body, [cancelBtn, okBtn], 'compact-modal');
   setTimeout(() => srcInput.focus(), 20);
   cancelBtn.onclick = close;
   okBtn.onclick = () => {
@@ -215,23 +310,20 @@ export function showShortcutsDialog() {
   const body = document.createElement('div');
   body.style.fontSize = '13px';
   body.innerHTML = `
-    <table style="width:100%;border-collapse:collapse">
+    <table class="shortcuts-table">
       <tbody>
-        <tr><td style="padding:5px"><strong>Ctrl + /</strong></td><td style="padding:5px">Toggle Source Code Mode (WYSIWYG ↔ Raw Markdown)</td></tr>
-        <tr><td style="padding:5px"><strong>F8</strong></td><td style="padding:5px">Toggle Focus Mode (dim surrounding paragraphs)</td></tr>
-        <tr><td style="padding:5px"><strong>F9</strong></td><td style="padding:5px">Toggle Typewriter Mode (keep cursor centered)</td></tr>
-        <tr><td style="padding:5px"><strong>Ctrl + Shift + L</strong></td><td style="padding:5px">Toggle Sidebar (Outline / Files / Articles / Search)</td></tr>
-        <tr><td style="padding:5px"><strong>Ctrl + P</strong></td><td style="padding:5px">Quick Open file in workspace</td></tr>
-        <tr><td style="padding:5px"><strong>Ctrl + Shift + F</strong></td><td style="padding:5px">Global Full-Text Search across workspace</td></tr>
-        <tr><td style="padding:5px"><strong>Ctrl + F / Ctrl + H</strong></td><td style="padding:5px">Find / Find & Replace in current document</td></tr>
-        <tr><td style="padding:5px"><strong>Ctrl + 1..6 / Ctrl + 0</strong></td><td style="padding:5px">Heading 1–6 / Normal Paragraph</td></tr>
-        <tr><td style="padding:5px"><strong>Ctrl + B / I / U / K</strong></td><td style="padding:5px">Bold / Italic / Underline / Hyperlink</td></tr>
-        <tr><td style="padding:5px"><strong>Alt + Shift + 5</strong></td><td style="padding:5px">Strikethrough</td></tr>
-        <tr><td style="padding:5px"><strong>Ctrl + Shift + \`</strong></td><td style="padding:5px">Inline Code</td></tr>
-        <tr><td style="padding:5px"><strong>Ctrl + Shift + K / M</strong></td><td style="padding:5px">Insert Code Fence / Math Block (LaTeX)</td></tr>
-        <tr><td style="padding:5px"><strong>Ctrl + T</strong></td><td style="padding:5px">Insert Table</td></tr>
-        <tr><td style="padding:5px"><strong>Ctrl + ,</strong></td><td style="padding:5px">Open Preferences</td></tr>
-        <tr><td style="padding:5px"><strong>Live Input Rules</strong></td><td style="padding:5px"><code># </code>, <code>**b**</code>, <code>*i*</code>, <code>==mark==</code>, <code>$math$</code>, <code>$$ </code>, <code>\`\`\`lang </code>, <code>- [ ] </code>, <code>:emoji</code></td></tr>
+        <tr><td><kbd>Ctrl + /</kbd></td><td>${t('view.sourceMode')}</td></tr>
+        <tr><td><kbd>F8</kbd> / <kbd>F9</kbd></td><td>${t('view.focusMode')} / ${t('view.typewriterMode')}</td></tr>
+        <tr><td><kbd>Ctrl + Shift + L</kbd></td><td>${t('view.sidebar')}</td></tr>
+        <tr><td><kbd>Ctrl + P</kbd></td><td>${t('file.quickOpen')}</td></tr>
+        <tr><td><kbd>Ctrl + Shift + F</kbd></td><td>${t('edit.searchFiles')}</td></tr>
+        <tr><td><kbd>Ctrl + F</kbd> / <kbd>Ctrl + H</kbd></td><td>${t('edit.find')} / ${t('edit.replace')}</td></tr>
+        <tr><td><kbd>Ctrl + 1..6</kbd> / <kbd>Ctrl + 0</kbd></td><td>${t('para.h1')}–H6 / ${t('para.normal')}</td></tr>
+        <tr><td><kbd>Ctrl + B / I / U / K</kbd></td><td>${t('fmt.bold')} / ${t('fmt.italic')} / ${t('fmt.underline')} / ${t('fmt.link')}</td></tr>
+        <tr><td><kbd>Ctrl + T</kbd> / <kbd>Ctrl + Shift + K / M</kbd></td><td>${t('para.table')} / ${t('para.codeFence')} / ${t('para.mathBlock')}</td></tr>
+        <tr><td><kbd>Ctrl + Wheel</kbd></td><td>${t('view.zoomIn')} / ${t('view.zoomOut')}</td></tr>
+        <tr><td><kbd>/</kbd></td><td>${t('slash.title')}</td></tr>
+        <tr><td><kbd>F2</kbd></td><td>${t('sidebar.rename')}</td></tr>
       </tbody>
     </table>
   `;
@@ -246,21 +338,21 @@ export function showAboutDialog() {
   const body = document.createElement('div');
   body.style.lineHeight = '1.7';
   body.innerHTML = `
-    <div style="text-align:center;padding:10px 0 14px">
-      <div style="font-size:34px;font-weight:800;letter-spacing:-0.02em;color:var(--accent-color)">OpenMD</div>
-      <div style="font-size:13px;color:var(--muted-color)">v1.2.0 — Rust + Tauri v2 + ProseMirror + CodeMirror 6</div>
+    <div style="text-align:center;padding:12px 0 16px">
+      <div style="display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:12px;background:linear-gradient(145deg,#1d4ed8,#0f172a);color:#fff;font-size:22px;font-weight:800;margin-bottom:10px;box-shadow:0 6px 18px rgba(15,23,42,0.18)">O</div>
+      <div style="font-size:26px;font-weight:700;letter-spacing:-0.02em;color:var(--heading-color)">OpenMD</div>
+      <div style="font-size:12.5px;color:var(--muted-color);margin-top:2px">v1.3.0 — Rust + Tauri v2 + ProseMirror + CodeMirror 6</div>
     </div>
-    <p style="font-size:13.5px;margin:0 0 10px">
-      A high-performance Rust Markdown editor (Typora-compatible) featuring seamless live-preview WYSIWYG editing,
-      Source Code Mode, Focus & Typewriter modes, KaTeX math, Mermaid diagrams, interactive tables,
-      CJK-aware statistics, live file watching, custom CSS themes, and pure-Rust multi-format export
-      (HTML, PDF, DOCX, EPUB, LaTeX, RTF, RST, MediaWiki, Plain Text, AST JSON).
+    <p style="font-size:13.5px;margin:0 0 10px;color:var(--text-color)">
+      A fast, refined, Typora-compatible Markdown editor crafted in Rust with seamless live preview,
+      Source Code Mode, KaTeX math, Mermaid diagrams, multi-encoding support, Auto Pair,
+      and pure-Rust multi-format export (HTML, PDF, DOCX, EPUB, LaTeX, RTF, RST, MediaWiki, Plain Text, AST JSON).
     </p>
   `;
   const okBtn = document.createElement('button');
   okBtn.className = 'primary-btn';
   okBtn.textContent = t('pref.close');
-  const close = openModal(t('help.about'), body, [okBtn]);
+  const close = openModal(t('help.about'), body, [okBtn], 'compact-modal');
   okBtn.onclick = close;
 }
 

@@ -27,12 +27,14 @@ import { showPreferencesModal } from './ui/preferences';
 import {
   EXPORT_SPECS,
   showAboutDialog,
+  showConfirmDialog,
   showInsertImageDialog,
   showInsertLinkDialog,
   showInsertTableDialog,
   showShortcutsDialog,
   showToast,
 } from './ui/dialogs';
+import { svgIcon } from './ui/icons';
 
 interface DocumentTab {
   id: string;
@@ -327,6 +329,25 @@ class OpenMdApp {
 
     this.renderTabBar();
     this.syncModeVisibility();
+    this.setupOutlineScrollSpy();
+  }
+
+  private setupOutlineScrollSpy() {
+    const updateActive = () => {
+      if (this.settings.source_mode) return;
+      const headings = Array.from(this.writeEl.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6'));
+      if (headings.length === 0) return;
+      const containerTop = this.editorScrollEl.getBoundingClientRect().top;
+      let activeIdx = 0;
+      for (let i = 0; i < headings.length; i++) {
+        const top = headings[i].getBoundingClientRect().top - containerTop;
+        if (top <= 110) activeIdx = i;
+        else break;
+      }
+      this.sidebar.setActiveHeadingIndex(activeIdx);
+    };
+    this.editorScrollEl.addEventListener('scroll', updateActive, { passive: true });
+    requestAnimationFrame(updateActive);
   }
 
   private handleContentChange(md: string) {
@@ -377,7 +398,7 @@ class OpenMdApp {
 
       const closeBtn = document.createElement('button');
       closeBtn.className = 'doc-tab-close';
-      closeBtn.textContent = '×';
+      closeBtn.innerHTML = svgIcon('x', 11);
       closeBtn.onclick = (e) => {
         e.stopPropagation();
         this.closeTab(tab.id);
@@ -390,12 +411,14 @@ class OpenMdApp {
 
     const addBtn = document.createElement('button');
     addBtn.className = 'tab-add-btn';
-    addBtn.textContent = '+';
+    addBtn.innerHTML = svgIcon('plus', 14);
     addBtn.title = `${t('file.new')} (Ctrl+N)`;
     addBtn.onclick = () => this.newTab();
     this.tabbarEl.appendChild(addBtn);
 
-    document.title = `${this.activeTab.dirty ? '● ' : ''}${this.activeTab.name} — OpenMD`;
+    const docTitle = `${this.activeTab.dirty ? '● ' : ''}${this.activeTab.name}`;
+    document.title = `${docTitle} — OpenMD`;
+    this.menubar.setDocumentTitle(docTitle);
   }
 
   private switchTab(tabId: string) {
@@ -412,7 +435,7 @@ class OpenMdApp {
     this.focusActiveEditor();
   }
 
-  private newTab(content = '# Untitled\n\n', name = t('common.untitled')) {
+  private newTab(content = '', name = t('common.untitled')) {
     this.activeTab.content = this.getCurrentMarkdown();
     const tab: DocumentTab = {
       id: `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -432,12 +455,18 @@ class OpenMdApp {
     this.focusActiveEditor();
   }
 
-  private closeTab(tabId: string) {
+  private async closeTab(tabId: string) {
     const idx = this.tabs.findIndex((tb) => tb.id === tabId);
     if (idx === -1) return;
     const target = this.tabs[idx];
-    if (target.dirty && !window.confirm(`Close "${target.name}" with unsaved changes?`)) {
-      return;
+    if (target.dirty) {
+      const ok = await showConfirmDialog({
+        title: t('sidebar.closeUnsavedTitle'),
+        message: t('sidebar.closeUnsavedConfirm', { name: target.name }),
+        confirmText: t('file.closeTab'),
+        danger: true,
+      });
+      if (!ok) return;
     }
     bridge.clearRecovery(target.id);
     this.tabs.splice(idx, 1);
@@ -708,8 +737,14 @@ class OpenMdApp {
     const label = this.encodings.find((e) => e.id === encodingId)?.label || encodingId.toUpperCase();
 
     if (tab.path && isTauri()) {
-      if (tab.dirty && !window.confirm(t('status.reopenEncodingConfirm', { encoding: label }))) {
-        return;
+      if (tab.dirty) {
+        const ok = await showConfirmDialog({
+          title: t('status.reopenEncodingTitle'),
+          message: t('status.reopenEncodingConfirm', { encoding: label }),
+          confirmText: t('common.confirm'),
+          danger: true,
+        });
+        if (!ok) return;
       }
       try {
         const res = await bridge.readFileText(tab.path, encodingId);
@@ -786,6 +821,9 @@ class OpenMdApp {
 
     if (this.sourceEditor) {
       this.sourceEditor.setDarkTheme(this.isCurrentThemeDark());
+    }
+    if (this.wysiwyg) {
+      this.wysiwyg.refreshTheme();
     }
   }
 
@@ -880,6 +918,7 @@ class OpenMdApp {
             this.menubar.render();
             this.sidebar.refreshLabels();
             this.findBar.refreshLabels();
+            this.wysiwyg.refreshLabels();
           }
           if (themeChanged) {
             await this.applyTheme(next.theme);

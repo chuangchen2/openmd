@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { svgIcon } from './icons';
 
 export interface FindReplaceCallbacks {
   onQuery: (q: string, cs: boolean, ww: boolean, rx: boolean) => { total: number; current: number };
@@ -58,19 +59,19 @@ export class FindReplaceBar {
 
     this.prevBtn = document.createElement('button');
     this.prevBtn.className = 'icon-btn find-icon-btn';
-    this.prevBtn.textContent = '▲';
+    this.prevBtn.innerHTML = svgIcon('chevronUp', 14);
     this.prevBtn.title = t('find.prev');
     this.prevBtn.onclick = () => this.updateCount(this.cb.onNext(-1));
 
     this.nextBtn = document.createElement('button');
     this.nextBtn.className = 'icon-btn find-icon-btn';
-    this.nextBtn.textContent = '▼';
+    this.nextBtn.innerHTML = svgIcon('chevronDown', 14);
     this.nextBtn.title = t('find.next');
     this.nextBtn.onclick = () => this.updateCount(this.cb.onNext(1));
 
     this.closeBtn = document.createElement('button');
     this.closeBtn.className = 'icon-btn find-icon-btn find-close-btn';
-    this.closeBtn.textContent = '✕';
+    this.closeBtn.innerHTML = svgIcon('x', 14);
     this.closeBtn.title = t('find.close');
     this.closeBtn.onclick = () => this.hide();
 

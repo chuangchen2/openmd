@@ -5,6 +5,7 @@ import {
   type DocumentStats,
   type EncodingInfo,
 } from '../bridge';
+import { svgIcon } from './icons';
 
 export interface StatusBarCallbacks {
   onToggleSidebar: () => void;
@@ -85,24 +86,36 @@ export class StatusBar {
     const left = document.createElement('div');
     left.className = 'status-group';
 
-    const sideBtn = this.makeBtn(
-      settings.sidebar_visible ? '◧' : '▭',
-      t('view.sidebar'),
+    const sideBtn = this.makeBtnHtml(
+      svgIcon('panelLeft', 14),
+      `${t('view.sidebar')} (Ctrl+Shift+L)`,
       settings.sidebar_visible,
       this.cb.onToggleSidebar
     );
-    const srcBtn = this.makeBtn(
-      settings.source_mode ? `</> ${t('status.sourceMode')}` : '</>',
+    const srcBtn = this.makeBtnHtml(
+      settings.source_mode
+        ? `${svgIcon('code2', 14)}<span>${t('status.sourceMode')}</span>`
+        : svgIcon('code2', 14),
       `${t('view.sourceMode')} (Ctrl+/)`,
       settings.source_mode,
       this.cb.onToggleSourceMode
     );
-    const focusBtn = this.makeBtn(t('status.focus'), 'F8', settings.focus_mode, this.cb.onToggleFocus);
-    const twBtn = this.makeBtn(t('status.typewriter'), 'F9', settings.typewriter_mode, this.cb.onToggleTypewriter);
+    const focusBtn = this.makeBtnHtml(
+      `${svgIcon('focus', 13)}<span>${t('status.focus')}</span>`,
+      `${t('view.focusMode')} (F8)`,
+      settings.focus_mode,
+      this.cb.onToggleFocus
+    );
+    const twBtn = this.makeBtnHtml(
+      `${svgIcon('typewriter', 13)}<span>${t('status.typewriter')}</span>`,
+      `${t('view.typewriterMode')} (F9)`,
+      settings.typewriter_mode,
+      this.cb.onToggleTypewriter
+    );
+
     const saveState = document.createElement('span');
-    saveState.style.marginLeft = '4px';
-    saveState.style.fontSize = '11.5px';
-    saveState.textContent = dirty ? `● ${t('status.unsaved')}` : t('status.saved');
+    saveState.className = `status-save-pill${dirty ? ' dirty' : ''}`;
+    saveState.textContent = dirty ? t('status.unsaved') : t('status.saved');
 
     left.append(sideBtn, srcBtn, focusBtn, twBtn, saveState);
 
@@ -173,7 +186,7 @@ export class StatusBar {
       const btn = document.createElement('button');
       const isActive = enc.id === this.currentEncoding;
       btn.className = `encoding-option${isActive ? ' active' : ''}`;
-      btn.innerHTML = `<span class="menu-check">${isActive ? '✓' : ''}</span><span>${enc.label}</span>`;
+      btn.innerHTML = `<span class="menu-check">${isActive ? svgIcon('check', 13) : ''}</span><span>${enc.label}</span>`;
       btn.onclick = () => {
         this.encodingPopover.classList.remove('visible');
         this.cb.onSelectEncoding(enc.id);
@@ -206,6 +219,15 @@ export class StatusBar {
     const b = document.createElement('button');
     b.className = `status-btn${active ? ' active' : ''}`;
     b.textContent = label;
+    b.title = title;
+    b.onclick = onClick;
+    return b;
+  }
+
+  private makeBtnHtml(html: string, title: string, active: boolean, onClick: () => void) {
+    const b = document.createElement('button');
+    b.className = `status-btn${active ? ' active' : ''}`;
+    b.innerHTML = html;
     b.title = title;
     b.onclick = onClick;
     return b;
