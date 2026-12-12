@@ -1,7 +1,7 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { t } from '../i18n';
 import { isTauri, type AppSettings, type ThemeInfo } from '../bridge';
-import { svgIcon } from './icons';
+import { brandLogoSvg, svgIcon } from './icons';
 
 export interface MenuEntry {
   label?: string;
@@ -58,7 +58,7 @@ export class TopMenuBar {
 
     const brand = document.createElement('span');
     brand.className = 'topbar-brand';
-    brand.textContent = 'O';
+    brand.innerHTML = brandLogoSvg(20);
     brand.title = 'OpenMD';
     left.appendChild(brand);
 

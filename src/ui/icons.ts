@@ -78,3 +78,17 @@ export function svgIcon(name: IconName, size = 15, extraClass = ''): string {
   const cls = extraClass ? ` class="ui-icon ${extraClass}"` : ' class="ui-icon"';
   return `<svg${cls} width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 }
+
+/** OpenMD Warm Origami Bookmark Brand Emblem (matches desktop app icon) */
+export function brandLogoSvg(size = 20): string {
+  return `<svg class="openmd-brand-svg" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+    <rect x="2" y="2" width="60" height="60" rx="14" fill="#F8F6F0" stroke="#1E3A5F" stroke-opacity="0.18" stroke-width="1.8"/>
+    <polygon points="13,19 23,19 23,50 18,46 13,50" fill="#213D61"/>
+    <polygon points="41,19 51,19 51,50 46,46 41,50" fill="#1C3454"/>
+    <polygon points="41,14 31,29 38,37" fill="#C6542C"/>
+    <polygon points="41,14 51,19 38,37" fill="#DF6D42"/>
+    <polygon points="13,19 23,14 23,33" fill="#2E517D"/>
+    <polygon points="23,14 38,37 26,37 23,33" fill="#24436A"/>
+    <polygon points="26,37 38,37 32,31" fill="#18304E"/>
+  </svg>`;
+}

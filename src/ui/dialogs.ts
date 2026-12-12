@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 import { bridge, isTauri, type ExportFormat } from '../bridge';
-import { svgIcon } from './icons';
+import { brandLogoSvg, svgIcon } from './icons';
 
 let toastContainer: HTMLElement | null = null;
 
@@ -339,7 +339,7 @@ export function showAboutDialog() {
   body.style.lineHeight = '1.7';
   body.innerHTML = `
     <div style="text-align:center;padding:12px 0 16px">
-      <div style="display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:12px;background:linear-gradient(145deg,#1d4ed8,#0f172a);color:#fff;font-size:22px;font-weight:800;margin-bottom:10px;box-shadow:0 6px 18px rgba(15,23,42,0.18)">O</div>
+      <div style="display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px;filter:drop-shadow(0 6px 14px rgba(15,23,42,0.16))">${brandLogoSvg(56)}</div>
       <div style="font-size:26px;font-weight:700;letter-spacing:-0.02em;color:var(--heading-color)">OpenMD</div>
       <div style="font-size:12.5px;color:var(--muted-color);margin-top:2px">v1.3.0 — Rust + Tauri v2 + ProseMirror + CodeMirror 6</div>
     </div>
