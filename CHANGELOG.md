@@ -2,6 +2,23 @@
 
 All notable changes and release baselines for **OpenMD** are documented in this file.
 
+## [v1.2.0] - 2026-12-12 (Baseline)
+
+### Added
+- **Auto Pair for Brackets & Quotes**: Automatically pairs `()`, `[]`, `{}`, `""`, `''` as well as CJK full-width pairs `（）`, `【】`, `《》`, `“”`, `‘’` across Live Preview (WYSIWYG), Source Code Mode (CodeMirror 6), and fenced code blocks — with wrap-selection, closing-character skip-over, apostrophe/word-char guard (`don't`), and smart Backspace pair deletion.
+- **Auto Pair for Markdown Symbols (Preferences Toggle)**: Added independent `Auto Pair Markdown Symbols (* _ \` ~ == $)` option in Preferences → Editor, supporting double-symbol expansion (`*|*` → `**|**`, `_|_` → `__|__`, `~|~` → `~~|~~`, `$|$` → `$$|$$`, `==|==`) and snake_case guard.
+- **Typora-Style Live Inline Rendering & Auto-Conversion**: Typing inside auto-paired Markdown markers (`**bold**`, `*italic*`, `~~strike~~`, `==highlight==`, `` `code` ``, `$math$`) renders the styled text live with muted syntax markers (fully compatible with CJK IME), and automatically converts to clean rendered nodes when pressing `ArrowRight`, closing delimiter, `Enter`, or moving the cursor outside.
+
+### Fixed
+- **Task List Checkbox Alignment**: Removed inherited top paragraph margin inside `.task-item-content` and vertically centered checkboxes dynamically relative to font size, line height, and zoom level (`50%`–`250%`).
+
+### Verification Baseline
+- `npm run build` (`tsc && vite build`): Pass (0 errors)
+- `cargo test --workspace`: Pass (10 / 10 integration tests)
+- Browser DOM verification: Auto Pair `****` live bold preview, `ArrowRight` / `Enter` conversion to `<strong>`, and non-bold continuation verified
+
+---
+
 ## [v1.1.0] - 2026-12-12 (Baseline)
 
 ### Added

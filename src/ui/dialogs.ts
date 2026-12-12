@@ -248,7 +248,7 @@ export function showAboutDialog() {
   body.innerHTML = `
     <div style="text-align:center;padding:10px 0 14px">
       <div style="font-size:34px;font-weight:800;letter-spacing:-0.02em;color:var(--accent-color)">OpenMD</div>
-      <div style="font-size:13px;color:var(--muted-color)">v1.1.0 — Rust + Tauri v2 + ProseMirror + CodeMirror 6</div>
+      <div style="font-size:13px;color:var(--muted-color)">v1.2.0 — Rust + Tauri v2 + ProseMirror + CodeMirror 6</div>
     </div>
     <p style="font-size:13.5px;margin:0 0 10px">
       A high-performance Rust Markdown editor (Typora-compatible) featuring seamless live-preview WYSIWYG editing,
