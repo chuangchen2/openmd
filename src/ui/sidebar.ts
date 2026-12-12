@@ -50,15 +50,21 @@ export class SidebarPanel {
   private searchRegex = false;
   private contentEl!: HTMLElement;
   private tabsEl!: HTMLElement;
+  private innerEl!: HTMLElement;
+  private currentWidth = 260;
 
   constructor(cb: SidebarCallbacks, initialTab: SidebarTab = 'outline', initialWidth = 260) {
     this.cb = cb;
     this.activeTab = initialTab;
+    this.currentWidth = Math.max(180, Math.min(480, initialWidth || 260));
 
     this.el = document.createElement('aside');
     this.el.className = 'sidebar';
-    this.el.style.width = `${initialWidth}px`;
+    this.el.style.setProperty('--sidebar-width', `${this.currentWidth}px`);
     this.el.tabIndex = -1;
+
+    this.innerEl = document.createElement('div');
+    this.innerEl.className = 'sidebar-inner';
 
     this.tabsEl = document.createElement('div');
     this.tabsEl.className = 'sidebar-tabs';
@@ -66,7 +72,8 @@ export class SidebarPanel {
     this.contentEl = document.createElement('div');
     this.contentEl.className = 'sidebar-content';
 
-    this.el.append(this.tabsEl, this.contentEl);
+    this.innerEl.append(this.tabsEl, this.contentEl);
+    this.el.append(this.innerEl);
 
     // Keyboard shortcuts inside File Tree: F2 -> inline rename, Delete -> delete confirm
     this.el.addEventListener('keydown', (e) => {
@@ -98,24 +105,27 @@ export class SidebarPanel {
       e.preventDefault();
       dragging = true;
       this.resizer.classList.add('dragging');
+      this.el.classList.add('resizing');
     });
     window.addEventListener('mousemove', (e) => {
       if (!dragging) return;
       const w = Math.max(180, Math.min(480, e.clientX));
-      this.el.style.width = `${w}px`;
+      this.currentWidth = w;
+      this.el.style.setProperty('--sidebar-width', `${w}px`);
     });
     window.addEventListener('mouseup', () => {
       if (!dragging) return;
       dragging = false;
       this.resizer.classList.remove('dragging');
-      const w = parseInt(this.el.style.width, 10) || 260;
-      this.cb.onWidthChange(w);
+      this.el.classList.remove('resizing');
+      this.cb.onWidthChange(this.currentWidth);
     });
   }
 
   public setVisible(visible: boolean) {
     this.el.classList.toggle('hidden', !visible);
-    this.resizer.style.display = visible ? 'block' : 'none';
+    this.el.setAttribute('aria-hidden', visible ? 'false' : 'true');
+    this.resizer.classList.toggle('hidden', !visible);
   }
 
   public setTab(tab: SidebarTab) {
