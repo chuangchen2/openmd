@@ -37,6 +37,7 @@ import { gapCursor } from 'prosemirror-gapcursor';
 import { typoraSchema } from './schema';
 import { parseMarkdownToDoc, serializeDocToMarkdown } from './markdownCodec';
 import { buildTyporaInputRules } from './inputRules';
+import { createAutoPairPlugin } from './autoPair';
 import {
   CodeFenceNodeView,
   MathBlockNodeView,
@@ -156,6 +157,8 @@ export interface WysiwygOptions {
   smartPunctuation: boolean;
   getDocPath: () => string | null;
   getShowLineNumbers: () => boolean;
+  getAutoPairBrackets: () => boolean;
+  getAutoPairMarkdown: () => boolean;
   isDarkTheme: () => boolean;
   isTypewriterMode: () => boolean;
   onChange: (markdown: string) => void;
@@ -193,6 +196,7 @@ export class WysiwygEditor {
     const nvCtx: NodeViewContext = {
       getDocPath: () => this.opts.getDocPath(),
       getShowLineNumbers: () => this.opts.getShowLineNumbers(),
+      getAutoPairBrackets: () => this.opts.getAutoPairBrackets(),
       getOutline: () => this.outline,
       scrollToHeading: (idx) => this.scrollToHeading(idx),
       isDarkTheme: () => this.opts.isDarkTheme(),
@@ -318,6 +322,10 @@ export class WysiwygEditor {
     return EditorState.create({
       doc,
       plugins: [
+        createAutoPairPlugin({
+          getAutoPairBrackets: () => this.opts.getAutoPairBrackets(),
+          getAutoPairMarkdown: () => this.opts.getAutoPairMarkdown(),
+        }),
         buildTyporaInputRules(smartPunctuation),
         keymap({
           'Mod-z': undo,

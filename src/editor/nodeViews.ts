@@ -20,6 +20,7 @@ function ensureMermaid(isDark: boolean) {
 export interface NodeViewContext {
   getDocPath: () => string | null;
   getShowLineNumbers: () => boolean;
+  getAutoPairBrackets: () => boolean;
   getOutline: () => HeadingItem[];
   scrollToHeading: (index: number) => void;
   isDarkTheme: () => boolean;
@@ -124,7 +125,57 @@ export class CodeFenceNodeView implements NodeView {
         this.textarea.selectionStart = this.textarea.selectionEnd = start + 2;
         this.syncToDoc();
         this.renderHighlight();
-      } else if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
+        return;
+      }
+
+      // Code editor Auto-Pair inside fenced code blocks
+      if (this.ctx.getAutoPairBrackets() && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const codePairs: Record<string, string> = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'", '`': '`' };
+        const closers = new Set(Object.values(codePairs));
+        const start = this.textarea.selectionStart;
+        const end = this.textarea.selectionEnd;
+        const val = this.textarea.value;
+
+        if (e.key === 'Backspace' && start === end && start > 0 && codePairs[val[start - 1]] === val[start]) {
+          e.preventDefault();
+          this.textarea.value = val.slice(0, start - 1) + val.slice(start + 1);
+          this.textarea.selectionStart = this.textarea.selectionEnd = start - 1;
+          this.syncToDoc();
+          this.renderHighlight();
+          return;
+        }
+
+        if (start === end && closers.has(e.key) && val[start] === e.key) {
+          e.preventDefault();
+          this.textarea.selectionStart = this.textarea.selectionEnd = start + 1;
+          return;
+        }
+
+        if (codePairs[e.key]) {
+          const close = codePairs[e.key];
+          if (start !== end) {
+            e.preventDefault();
+            const sel = val.slice(start, end);
+            this.textarea.value = val.slice(0, start) + e.key + sel + close + val.slice(end);
+            this.textarea.selectionStart = start + 1;
+            this.textarea.selectionEnd = end + 1;
+            this.syncToDoc();
+            this.renderHighlight();
+            return;
+          }
+          const prevChar = start > 0 ? val[start - 1] : '';
+          if (!((e.key === "'" || e.key === '"') && /[A-Za-z0-9\\]/.test(prevChar))) {
+            e.preventDefault();
+            this.textarea.value = val.slice(0, start) + e.key + close + val.slice(end);
+            this.textarea.selectionStart = this.textarea.selectionEnd = start + 1;
+            this.syncToDoc();
+            this.renderHighlight();
+            return;
+          }
+        }
+      }
+
+      if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
         e.preventDefault();
         const pos = this.getPos();
         if (pos !== undefined) {

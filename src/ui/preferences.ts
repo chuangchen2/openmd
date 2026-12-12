@@ -200,6 +200,7 @@ export function showPreferencesModal(
       addNumber(group, t('pref.indentSize'), draft.indent_size, 2, 8, 2, (v) => (draft.indent_size = v));
       addToggle(group, t('pref.smartPunctuation'), draft.smart_punctuation, (v) => (draft.smart_punctuation = v));
       addToggle(group, t('pref.autoPairBrackets'), draft.auto_pair_brackets, (v) => (draft.auto_pair_brackets = v));
+      addToggle(group, t('pref.autoPairMarkdown'), draft.auto_pair_markdown, (v) => (draft.auto_pair_markdown = v));
       addToggle(group, t('pref.showLineNumbers'), draft.show_line_numbers_in_code, (v) => (draft.show_line_numbers_in_code = v));
       addToggle(group, t('pref.focusMode'), draft.focus_mode, (v) => (draft.focus_mode = v));
       addToggle(group, t('pref.typewriterMode'), draft.typewriter_mode, (v) => (draft.typewriter_mode = v));

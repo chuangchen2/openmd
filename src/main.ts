@@ -286,6 +286,8 @@ class OpenMdApp {
       smartPunctuation: this.settings.smart_punctuation,
       getDocPath: () => this.activeTab.path,
       getShowLineNumbers: () => this.settings.show_line_numbers_in_code,
+      getAutoPairBrackets: () => this.settings.auto_pair_brackets,
+      getAutoPairMarkdown: () => this.settings.auto_pair_markdown,
       isDarkTheme: () => this.isCurrentThemeDark(),
       isTypewriterMode: () => this.settings.typewriter_mode,
       onChange: (md) => this.handleContentChange(md),
@@ -318,7 +320,9 @@ class OpenMdApp {
       this.sourceHostEl,
       this.activeTab.content,
       this.isCurrentThemeDark(),
-      (md) => this.handleContentChange(md)
+      (md) => this.handleContentChange(md),
+      this.settings.auto_pair_brackets,
+      this.settings.auto_pair_markdown
     );
 
     this.renderTabBar();
@@ -801,6 +805,9 @@ class OpenMdApp {
     this.writeEl.classList.toggle('heading-auto-number', s.heading_auto_number);
     this.editorScrollEl.classList.toggle('typewriter-mode', s.typewriter_mode);
     this.sidebar.setVisible(s.sidebar_visible);
+    if (this.sourceEditor) {
+      this.sourceEditor.setAutoPairOptions(s.auto_pair_brackets, s.auto_pair_markdown);
+    }
     this.refreshStatusBar();
   }
 

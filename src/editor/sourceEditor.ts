@@ -14,6 +14,7 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { highlightSelectionMatches } from '@codemirror/search';
+import { BRACKET_PAIRS, CLOSING_BRACKETS, MD_SINGLE_PAIRS } from './autoPair';
 
 const lightMarkdownHighlight = HighlightStyle.define([
   { tag: t.heading1, color: '#0550ae', fontWeight: '700', fontSize: '1.22em' },
@@ -109,12 +110,125 @@ export class SourceCodeEditor {
   private themeCompartment = new Compartment();
   private suppressChange = false;
   private onChangeCb: (markdown: string) => void;
+  private autoPairBrackets = true;
+  private autoPairMarkdown = true;
   private findMatches: Array<{ from: number; to: number }> = [];
   private findActiveIdx = 0;
   private lastFindOpts = { query: '', caseSensitive: false, wholeWord: false, useRegex: false };
 
-  constructor(mount: HTMLElement, initialText: string, isDark: boolean, onChange: (md: string) => void) {
+  constructor(
+    mount: HTMLElement,
+    initialText: string,
+    isDark: boolean,
+    onChange: (md: string) => void,
+    autoPairBrackets = true,
+    autoPairMarkdown = true
+  ) {
     this.onChangeCb = onChange;
+    this.autoPairBrackets = autoPairBrackets;
+    this.autoPairMarkdown = autoPairMarkdown;
+
+    const autoPairInputHandler = EditorView.inputHandler.of((view, from, to, text) => {
+      if (text.length !== 1) return false;
+      const doc = view.state.doc;
+      const hasSel = from !== to;
+      const charBefore = from > 0 ? doc.sliceString(from - 1, from) : '';
+      const charAfter = to < doc.length ? doc.sliceString(to, to + 1) : '';
+      const isWord = (c: string) => /[A-Za-z0-9\u4E00-\u9FFF]/.test(c);
+
+      // 1. Brackets & Quotes Auto-Pair
+      if (this.autoPairBrackets) {
+        if (hasSel && BRACKET_PAIRS[text]) {
+          const close = BRACKET_PAIRS[text];
+          const sel = doc.sliceString(from, to);
+          view.dispatch({
+            changes: { from, to, insert: `${text}${sel}${close}` },
+            selection: { anchor: from + 1, head: from + 1 + sel.length },
+          });
+          return true;
+        }
+        if (!hasSel && CLOSING_BRACKETS.has(text) && charAfter === text) {
+          if (!((text === '"' || text === "'") && charBefore === '\\')) {
+            view.dispatch({ selection: { anchor: from + 1 } });
+            return true;
+          }
+        }
+        if (!hasSel && BRACKET_PAIRS[text]) {
+          if ((text === "'" || text === '"') && (isWord(charBefore) || charBefore === '\\')) {
+            return false;
+          }
+          const close = BRACKET_PAIRS[text];
+          view.dispatch({
+            changes: { from, to, insert: `${text}${close}` },
+            selection: { anchor: from + 1 },
+          });
+          return true;
+        }
+      }
+
+      // 2. Markdown Symbols Auto-Pair (*, _, `, ~, ==, $)
+      if (this.autoPairMarkdown) {
+        if (hasSel && MD_SINGLE_PAIRS[text]) {
+          const sel = doc.sliceString(from, to);
+          view.dispatch({
+            changes: { from, to, insert: `${text}${sel}${text}` },
+            selection: { anchor: from + 1, head: from + 1 + sel.length },
+          });
+          return true;
+        }
+        if (!hasSel && text === '=' && charBefore === '=' && charAfter !== '=') {
+          view.dispatch({
+            changes: { from, to, insert: '===' },
+            selection: { anchor: from + 1 },
+          });
+          return true;
+        }
+        if (!hasSel && MD_SINGLE_PAIRS[text]) {
+          if (text === '_' && isWord(charBefore)) return false;
+          // Inside empty pair like *|*, _|_, ~|~, $|$ -> expand to **|**, __|__, ~~|~~, $$|$$
+          if ((text === '*' || text === '_' || text === '~' || text === '$') && charBefore === text && charAfter === text) {
+            view.dispatch({
+              changes: { from, to, insert: `${text}${text}` },
+              selection: { anchor: from + 1 },
+            });
+            return true;
+          }
+          if (charAfter === text) {
+            view.dispatch({ selection: { anchor: from + 1 } });
+            return true;
+          }
+          if (text === '`' && charBefore === '`') return false;
+          view.dispatch({
+            changes: { from, to, insert: `${text}${text}` },
+            selection: { anchor: from + 1 },
+          });
+          return true;
+        }
+      }
+
+      return false;
+    });
+
+    const smartBackspaceKeymap = keymap.of([
+      {
+        key: 'Backspace',
+        run: (view) => {
+          const sel = view.state.selection.main;
+          if (!sel.empty || sel.from === 0 || sel.from >= view.state.doc.length) return false;
+          const before = view.state.doc.sliceString(sel.from - 1, sel.from);
+          const after = view.state.doc.sliceString(sel.from, sel.from + 1);
+          const isBracket = this.autoPairBrackets && BRACKET_PAIRS[before] === after;
+          const isMd =
+            this.autoPairMarkdown &&
+            (MD_SINGLE_PAIRS[before] === after || (before === '=' && after === '='));
+          if (isBracket || isMd) {
+            view.dispatch({ changes: { from: sel.from - 1, to: sel.from + 1, insert: '' } });
+            return true;
+          }
+          return false;
+        },
+      },
+    ]);
 
     const state = EditorState.create({
       doc: initialText,
@@ -124,7 +238,9 @@ export class SourceCodeEditor {
         highlightSelectionMatches(),
         history(),
         markdown({ base: markdownLanguage, codeLanguages: languages }),
+        smartBackspaceKeymap,
         keymap.of([...defaultKeymap, ...historyKeymap]),
+        autoPairInputHandler,
         EditorView.lineWrapping,
         findDecorationField,
         this.themeCompartment.of(this.buildThemeExtensions(isDark)),
@@ -137,6 +253,11 @@ export class SourceCodeEditor {
     });
 
     this.view = new EditorView({ state, parent: mount });
+  }
+
+  public setAutoPairOptions(brackets: boolean, markdownSymbols: boolean) {
+    this.autoPairBrackets = brackets;
+    this.autoPairMarkdown = markdownSymbols;
   }
 
   private buildThemeExtensions(isDark: boolean) {
