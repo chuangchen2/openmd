@@ -2,6 +2,34 @@
 
 All notable changes and release baselines for **OpenMD** are documented in this file.
 
+## [v1.4.0] - 2026-12-12 (Baseline)
+
+### Added & Redesigned
+- **Editor-Scoped Tab Bar & True Window-Centered Title**: Moved the document tab bar inside the editor pane so the sidebar rises cleanly directly beneath the topbar; auto-hides the tab bar on single-tab sessions while centering the document title cleanly against the full window, plus a quick `+` new-tab button on the topbar right.
+- **macOS / Linear-Grade Preferences Modal**: Complete overhaul with left navigation Lucide icons, grouped setting cards with descriptions, custom sliding Toggle Switches (zero native checkboxes), Range Sliders with monospace value pills, a 6-Theme Visual Swatch Card Grid, custom styled dropdowns, wider font inputs, Pandoc file browse button, conditional custom image folder input, and live auto-save (removing the redundant footer Close button).
+- **Theme-Harmonized Mermaid Diagrams & Non-Overlapping Edit Bar**: Switched Mermaid to `theme: 'base'` dynamically synced to each of the 6 themes' CSS variables and placed the hover Edit button in a dedicated top strip with zero node overlap.
+- **Collapsible YAML Front Matter with Key/Value Highlighting**: Replaced washed-out `0.72` opacity textarea with crisp syntax-colored YAML keys/values and a collapse/expand toggle.
+- **Custom Vector Task Checkboxes & Editorial Tables**: Replaced native OS task checkboxes with crisp Lucide vector checkboxes aligned to line height; removed inherited `<p>` cell margins inside tables for crisp proportions and clean rounded horizontal-rule framing.
+- **Dual-Tab Markdown & Shortcuts Guide + Localized About Dialog**: Rebuilt Help Guide into a 2-tab modal (`Markdown Syntax` + categorized `Keyboard Shortcuts` with individual `<kbd>` keycaps); localized About modal with `v1.4.0` badge and repository/license pills.
+- **Expandable Find & Replace & Command-Palette Quick Open**: Added a Replace expand/collapse chevron in `Ctrl+F` with grid-aligned inputs and Escape dismissal from any focused control; upgraded `Ctrl+P` Quick Open with a search icon, footer keyboard hints, and actionable no-folder empty state.
+- **Decoupled UI Typography & Sidebar Enhancements**: Separated `--font-ui` (crisp sans) from theme `--font-body` (Newsprint/Pixyll/Whitey serif), widened default sidebar to `280px`, and added instant in-document search in the Search tab when no folder is open.
+- **Bilingual Documentation**: Rewrote [README.md](README.md) and added [README.zh-CN.md](README.zh-CN.md).
+
+### Fixed
+- **Source Code Mode `Ctrl+/` Round-Trip Corruption**: Intercepted `Ctrl+/` in capture phase before CodeMirror's `toggleComment`, preventing YAML Front Matter from being wrapped in `<!-- --- -->`.
+- **Code Fence Line-Number Drift & Missing Last Line**: Inherited exact `font-size` and `line-height` on `.code-line-numbers` so line numbers align 1:1 with every line of code.
+- **Table Floating Toolbar Overlap & Lifecycle Leak**: Anchored the toolbar cleanly above the `<table>` header with active alignment highlighting and automatically hid/repositioned it on scroll, zoom, tab switch, and modal open.
+- **Topbar Menus, `Export ▸` Submenu & `Esc` Dismissal**: Collapsed 11 export formats into a flyout submenu, removed empty checkmark gutters on non-check menus, fixed hover-then-click single-click switching, and added `Escape` dismissal across topbar dropdowns and Callout switchers.
+- **Blank Tab Scroll Leak, Hidden Sidebar 1px Strip & Zoom Shortcuts**: Added per-tab scroll memory (resetting `scrollTop = 0` on new tabs), set `border-right-width: 0` on hidden sidebar, wired `Ctrl+Shift+=/-`/`0` and numpad zoom shortcuts, and fixed Footnote double divider (`<hr>` + dashed top border).
+
+### Verification Baseline
+- `npm run build` (`tsc && vite build`): Pass (0 errors)
+- `cargo test --workspace`: Pass (10 / 10 integration tests)
+- Browser dual-pass visual QA: Chrome/Sidebar, Source Mode round-trip, Code Fence 1–7 alignment, Mermaid theme sync, Table toolbar, Preferences 6-theme swatch grid & switches, Find/Replace, Quick Open, and About/Guide verified
+- Standalone release binary (`cargo build --release -p openmd --features custom-protocol`): `target/release/openmd.exe` verified
+
+---
+
 ## [v1.3.0] - 2026-12-12 (Baseline)
 
 ### Added & Redesigned
