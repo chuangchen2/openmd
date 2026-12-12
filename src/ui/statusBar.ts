@@ -92,11 +92,10 @@ export class StatusBar {
       settings.sidebar_visible,
       this.cb.onToggleSidebar
     );
+    // Keep Source Mode button compact (no width shift when toggling!)
     const srcBtn = this.makeBtnHtml(
-      settings.source_mode
-        ? `${svgIcon('code2', 14)}<span>${t('status.sourceMode')}</span>`
-        : svgIcon('code2', 14),
-      `${t('view.sourceMode')} (Ctrl+/)`,
+      svgIcon('code2', 14),
+      `${settings.source_mode ? t('status.wysiwygMode') : t('status.sourceMode')} (Ctrl+/)`,
       settings.source_mode,
       this.cb.onToggleSourceMode
     );
@@ -113,11 +112,16 @@ export class StatusBar {
       this.cb.onToggleTypewriter
     );
 
+    const sepL1 = document.createElement('span');
+    sepL1.className = 'status-sep';
+    const sepL2 = document.createElement('span');
+    sepL2.className = 'status-sep';
+
     const saveState = document.createElement('span');
     saveState.className = `status-save-pill${dirty ? ' dirty' : ''}`;
     saveState.textContent = dirty ? t('status.unsaved') : t('status.saved');
 
-    left.append(sideBtn, srcBtn, focusBtn, twBtn, saveState);
+    left.append(sideBtn, srcBtn, sepL1, focusBtn, twBtn, sepL2, saveState);
 
     const right = document.createElement('div');
     right.className = 'status-group';
@@ -160,8 +164,12 @@ export class StatusBar {
       this.renderStatsPopover();
       this.statsPopover.classList.toggle('visible');
     });
+    wcBtn.classList.add('status-wc-btn');
 
-    right.append(zoomBtn, eolBtn, encBtn, wcBtn);
+    const sepR = document.createElement('span');
+    sepR.className = 'status-sep';
+
+    right.append(zoomBtn, eolBtn, encBtn, sepR, wcBtn);
     this.el.append(left, right);
 
     if (this.statsPopover.classList.contains('visible')) {

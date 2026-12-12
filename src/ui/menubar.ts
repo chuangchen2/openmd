@@ -9,6 +9,7 @@ export interface MenuEntry {
   checked?: boolean;
   separator?: boolean;
   section?: string;
+  submenu?: MenuEntry[];
   action?: () => void;
 }
 
@@ -24,9 +25,12 @@ export class TopMenuBar {
   public el: HTMLElement;
   private ctx: MenubarContext;
   private openMenuEl: HTMLElement | null = null;
+  private openSubMenuEl: HTMLElement | null = null;
   private openTriggerEl: HTMLElement | null = null;
+  private openedByHover = false;
   private titleEl: HTMLElement | null = null;
   private currentTitle = '';
+  private showTitle = true;
 
   constructor(ctx: MenubarContext) {
     this.ctx = ctx;
@@ -35,19 +39,38 @@ export class TopMenuBar {
     this.render();
 
     document.addEventListener('mousedown', (e) => {
+      const target = e.target as Node;
       if (
         this.openMenuEl &&
-        !this.openMenuEl.contains(e.target as Node) &&
-        !this.el.contains(e.target as Node)
+        !this.openMenuEl.contains(target) &&
+        !(this.openSubMenuEl && this.openSubMenuEl.contains(target)) &&
+        !this.el.contains(target)
       ) {
         this.closeDropdown();
       }
     });
+
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Escape' && this.openMenuEl) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.closeDropdown();
+        }
+      },
+      true
+    );
   }
 
-  public setDocumentTitle(title: string) {
+  public setDocumentTitle(title: string, show = true) {
     this.currentTitle = title;
-    if (this.titleEl) this.titleEl.textContent = title;
+    this.showTitle = show;
+    if (this.titleEl) {
+      this.titleEl.textContent = title;
+      this.titleEl.style.opacity = show ? '' : '0';
+      this.titleEl.style.pointerEvents = show ? '' : 'none';
+    }
   }
 
   public render() {
@@ -77,35 +100,48 @@ export class TopMenuBar {
 
     for (const [label, builder] of menus) {
       const btn = document.createElement('button');
+      btn.type = 'button';
       btn.className = 'menu-trigger';
       btn.textContent = label;
-      btn.onclick = (e) => {
+      // Native OS menu bar behavior: open/toggle on mousedown; clicking a hover-opened trigger keeps it open
+      btn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
         e.stopPropagation();
         if (this.openTriggerEl === btn) {
-          this.closeDropdown();
+          if (this.openedByHover) {
+            this.openedByHover = false;
+          } else {
+            this.closeDropdown();
+          }
         } else {
+          this.openedByHover = false;
           this.openDropdown(btn, builder());
         }
-      };
-      btn.onmouseenter = () => {
+      });
+      btn.addEventListener('mouseenter', () => {
         if (this.openMenuEl && this.openTriggerEl !== btn) {
+          this.openedByHover = true;
           this.openDropdown(btn, builder());
         }
-      };
+      });
       bar.appendChild(btn);
     }
 
     left.appendChild(bar);
 
-    // Center drag region with quiet active file title
+    // Full-width drag spacer; document title is truly centered against the whole window
     const dragRegion = document.createElement('div');
     dragRegion.className = 'topbar-drag';
     dragRegion.setAttribute('data-tauri-drag-region', '');
+
     this.titleEl = document.createElement('span');
     this.titleEl.className = 'topbar-doc-title';
     this.titleEl.textContent = this.currentTitle;
+    if (!this.showTitle) {
+      this.titleEl.style.opacity = '0';
+      this.titleEl.style.pointerEvents = 'none';
+    }
     this.titleEl.setAttribute('data-tauri-drag-region', '');
-    dragRegion.appendChild(this.titleEl);
 
     if (isTauri()) {
       dragRegion.addEventListener('dblclick', () => {
@@ -113,39 +149,51 @@ export class TopMenuBar {
       });
     }
 
-    // Right: clean non-duplicated actions (Quick Open + Preferences + native window controls)
+    // Right: compact non-duplicated actions (+ New Tab, Quick Open, Preferences, Window controls)
     const right = document.createElement('div');
     right.className = 'topbar-right';
 
+    const newTabBtn = document.createElement('button');
+    newTabBtn.type = 'button';
+    newTabBtn.className = 'icon-btn topbar-action-btn';
+    newTabBtn.innerHTML = svgIcon('plus', 14);
+    newTabBtn.title = `${t('file.new')} (Ctrl+N)`;
+    newTabBtn.onclick = this.ctx.actions.newFile;
+
     const searchBtn = document.createElement('button');
-    searchBtn.className = 'icon-btn';
+    searchBtn.type = 'button';
+    searchBtn.className = 'icon-btn topbar-action-btn';
     searchBtn.innerHTML = svgIcon('search', 14);
     searchBtn.title = `${t('file.quickOpen')} (Ctrl+P)`;
     searchBtn.onclick = this.ctx.actions.quickOpen;
 
     const prefBtn = document.createElement('button');
-    prefBtn.className = 'icon-btn';
+    prefBtn.type = 'button';
+    prefBtn.className = 'icon-btn topbar-action-btn';
     prefBtn.innerHTML = svgIcon('settings', 14);
     prefBtn.title = `${t('file.preferences')} (Ctrl+,)`;
     prefBtn.onclick = this.ctx.actions.openPreferences;
 
-    right.append(searchBtn, prefBtn);
+    right.append(newTabBtn, searchBtn, prefBtn);
 
     if (isTauri()) {
       const winControls = document.createElement('div');
       winControls.className = 'window-controls';
 
       const minBtn = document.createElement('button');
+      minBtn.type = 'button';
       minBtn.className = 'win-ctrl-btn';
       minBtn.innerHTML = svgIcon('minus', 14);
       minBtn.onclick = () => getCurrentWindow().minimize().catch(() => {});
 
       const maxBtn = document.createElement('button');
+      maxBtn.type = 'button';
       maxBtn.className = 'win-ctrl-btn';
       maxBtn.innerHTML = svgIcon('square', 12);
       maxBtn.onclick = () => getCurrentWindow().toggleMaximize().catch(() => {});
 
       const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
       closeBtn.className = 'win-ctrl-btn win-ctrl-close';
       closeBtn.innerHTML = svgIcon('x', 14);
       closeBtn.onclick = () => getCurrentWindow().close().catch(() => {});
@@ -154,19 +202,13 @@ export class TopMenuBar {
       right.appendChild(winControls);
     }
 
-    this.el.append(left, dragRegion, right);
+    this.el.append(left, dragRegion, this.titleEl, right);
   }
 
-  private openDropdown(trigger: HTMLElement, entries: MenuEntry[]) {
-    this.closeDropdown();
-    trigger.classList.add('open');
-    this.openTriggerEl = trigger;
-
+  private buildMenuElement(entries: MenuEntry[], isSubmenu = false): HTMLElement {
     const dd = document.createElement('div');
-    dd.className = 'menu-dropdown';
-    const rect = trigger.getBoundingClientRect();
-    dd.style.left = `${rect.left}px`;
-    dd.style.top = `${rect.bottom + 4}px`;
+    dd.className = `menu-dropdown${isSubmenu ? ' menu-submenu' : ''}`;
+    const hasChecks = entries.some((e) => e.checked !== undefined);
 
     for (const entry of entries) {
       if (entry.separator) {
@@ -177,25 +219,79 @@ export class TopMenuBar {
       }
       if (entry.section) {
         const sec = document.createElement('div');
-        sec.className = 'menu-section-label';
+        sec.className = `menu-section-label${hasChecks ? ' with-check-gutter' : ''}`;
         sec.textContent = entry.section;
         dd.appendChild(sec);
         continue;
       }
       const btn = document.createElement('button');
+      btn.type = 'button';
       btn.className = 'menu-item';
-      const check = entry.checked
-        ? `<span class="menu-check">${svgIcon('check', 13)}</span>`
-        : '<span class="menu-check"></span>';
-      btn.innerHTML = `<span class="menu-item-left">${check}<span>${entry.label || ''}</span></span>${
-        entry.shortcut ? `<span class="menu-shortcut">${entry.shortcut}</span>` : ''
-      }`;
-      btn.onclick = () => {
-        this.closeDropdown();
-        entry.action?.();
-      };
+      const checkHtml = hasChecks
+        ? `<span class="menu-check">${entry.checked ? svgIcon('check', 13) : ''}</span>`
+        : '';
+
+      if (entry.submenu) {
+        btn.innerHTML = `<span class="menu-item-left">${checkHtml}<span>${entry.label || ''}</span></span><span class="menu-submenu-arrow">${svgIcon('chevronRight', 13)}</span>`;
+        btn.addEventListener('mouseenter', () => {
+          this.openSubmenu(btn, entry.submenu!);
+        });
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.openSubmenu(btn, entry.submenu!);
+        });
+      } else {
+        btn.innerHTML = `<span class="menu-item-left">${checkHtml}<span>${entry.label || ''}</span></span>${
+          entry.shortcut ? `<span class="menu-shortcut">${entry.shortcut}</span>` : ''
+        }`;
+        if (!isSubmenu) {
+          btn.addEventListener('mouseenter', () => this.closeSubmenu());
+        }
+        btn.onclick = () => {
+          this.closeDropdown();
+          entry.action?.();
+        };
+      }
       dd.appendChild(btn);
     }
+
+    return dd;
+  }
+
+  private openSubmenu(parentItem: HTMLElement, entries: MenuEntry[]) {
+    this.closeSubmenu();
+    const sub = this.buildMenuElement(entries, true);
+    document.body.appendChild(sub);
+    const parentRect = parentItem.getBoundingClientRect();
+    const subRect = sub.getBoundingClientRect();
+
+    let left = parentRect.right + 4;
+    if (left + subRect.width > window.innerWidth - 8) {
+      left = Math.max(8, parentRect.left - subRect.width - 4);
+    }
+    const top = Math.max(
+      8,
+      Math.min(parentRect.top - 5, window.innerHeight - subRect.height - 12)
+    );
+    sub.style.left = `${left}px`;
+    sub.style.top = `${top}px`;
+    this.openSubMenuEl = sub;
+  }
+
+  private closeSubmenu() {
+    this.openSubMenuEl?.remove();
+    this.openSubMenuEl = null;
+  }
+
+  private openDropdown(trigger: HTMLElement, entries: MenuEntry[]) {
+    this.closeDropdown();
+    trigger.classList.add('open');
+    this.openTriggerEl = trigger;
+
+    const dd = this.buildMenuElement(entries, false);
+    const rect = trigger.getBoundingClientRect();
+    dd.style.left = `${rect.left}px`;
+    dd.style.top = `${rect.bottom + 4}px`;
 
     document.body.appendChild(dd);
     const ddRect = dd.getBoundingClientRect();
@@ -206,15 +302,33 @@ export class TopMenuBar {
   }
 
   public closeDropdown() {
+    this.closeSubmenu();
     this.openMenuEl?.remove();
     this.openMenuEl = null;
     this.openTriggerEl?.classList.remove('open');
     this.openTriggerEl = null;
+    this.openedByHover = false;
   }
 
   private fileMenu(): MenuEntry[] {
     const a = this.ctx.actions;
     const recent = this.ctx.getSettings().recent_files || [];
+    const exportSubmenu: MenuEntry[] = [
+      { label: t('file.exportPdf'), action: a.exportPdf },
+      { label: t('file.exportHtml'), action: a.exportHtml },
+      { label: t('file.exportHtmlPlain'), action: a.exportHtmlUnstyled },
+      { separator: true },
+      { label: t('file.exportDocx'), action: a.exportDocx },
+      { label: t('file.exportEpub'), action: a.exportEpub },
+      { label: t('file.exportLatex'), action: a.exportLatex },
+      { label: t('file.exportRtf'), action: a.exportRtf },
+      { separator: true },
+      { label: t('file.exportRst'), action: a.exportRst },
+      { label: t('file.exportMediaWiki'), action: a.exportMediaWiki },
+      { label: t('file.exportText'), action: a.exportPlainText },
+      { label: t('file.exportAst'), action: a.exportAstJson },
+    ];
+
     const entries: MenuEntry[] = [
       { label: t('file.new'), shortcut: 'Ctrl+N', action: a.newFile },
       { label: t('file.open'), shortcut: 'Ctrl+O', action: a.openFile },
@@ -225,18 +339,7 @@ export class TopMenuBar {
       { label: t('file.saveAs'), shortcut: 'Ctrl+Shift+S', action: a.saveFileAs },
       { label: t('file.formatDoc'), action: a.formatDocument },
       { separator: true },
-      { section: t('file.export') },
-      { label: t('file.exportPdf'), action: a.exportPdf },
-      { label: t('file.exportHtml'), action: a.exportHtml },
-      { label: t('file.exportHtmlPlain'), action: a.exportHtmlUnstyled },
-      { label: t('file.exportDocx'), action: a.exportDocx },
-      { label: t('file.exportEpub'), action: a.exportEpub },
-      { label: t('file.exportLatex'), action: a.exportLatex },
-      { label: t('file.exportRtf'), action: a.exportRtf },
-      { label: t('file.exportRst'), action: a.exportRst },
-      { label: t('file.exportMediaWiki'), action: a.exportMediaWiki },
-      { label: t('file.exportText'), action: a.exportPlainText },
-      { label: t('file.exportAst'), action: a.exportAstJson },
+      { label: t('file.export'), submenu: exportSubmenu },
       { label: t('file.print'), shortcut: 'Ctrl+Shift+P', action: a.exportPdf },
       { separator: true },
       { label: t('file.preferences'), shortcut: 'Ctrl+,', action: a.openPreferences },
@@ -347,7 +450,7 @@ export class TopMenuBar {
       { separator: true },
       { label: t('view.zoomIn'), shortcut: 'Ctrl+Shift+=', action: a.zoomIn },
       { label: t('view.zoomOut'), shortcut: 'Ctrl+Shift+-', action: a.zoomOut },
-      { label: t('view.zoomReset'), action: a.zoomReset },
+      { label: t('view.zoomReset'), shortcut: 'Ctrl+Shift+0', action: a.zoomReset },
       { label: t('view.fullscreen'), shortcut: 'F11', action: a.toggleFullscreen },
     ];
   }

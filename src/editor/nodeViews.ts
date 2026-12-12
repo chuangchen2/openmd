@@ -11,10 +11,43 @@ import { showEditImageDialog } from '../ui/dialogs';
 
 let mermaidCounter = 0;
 
+function readCssVar(name: string, fallback: string): string {
+  const val = getComputedStyle(document.body).getPropertyValue(name).trim();
+  return val || fallback;
+}
+
 function ensureMermaid(isDark: boolean) {
+  const bg = readCssVar('--bg-color', isDark ? '#232730' : '#ffffff');
+  const cardBg = readCssVar('--code-bg', isDark ? '#1b1f27' : '#f6f8fa');
+  const text = readCssVar('--text-color', isDark ? '#d6dce6' : '#24292f');
+  const accent = readCssVar('--accent-color', isDark ? '#61afef' : '#0969da');
+  const muted = readCssVar('--muted-color', isDark ? '#848e9f' : '#6b7280');
+  const border = isDark ? 'rgba(214,220,230,0.22)' : 'rgba(36,41,47,0.2)';
+
   mermaid.initialize({
     startOnLoad: false,
-    theme: isDark ? 'dark' : 'default',
+    theme: 'base',
+    themeVariables: {
+      darkMode: isDark,
+      background: bg,
+      primaryColor: cardBg,
+      primaryTextColor: text,
+      primaryBorderColor: accent,
+      secondaryColor: cardBg,
+      secondaryTextColor: text,
+      secondaryBorderColor: border,
+      tertiaryColor: bg,
+      tertiaryTextColor: text,
+      lineColor: muted,
+      textColor: text,
+      mainBkg: cardBg,
+      nodeBorder: border,
+      clusterBkg: cardBg,
+      clusterBorder: border,
+      edgeLabelBackground: bg,
+      fontFamily: readCssVar('--font-ui', 'Inter, system-ui, sans-serif'),
+      fontSize: '13.5px',
+    },
     securityLevel: 'loose',
   });
 }
@@ -243,10 +276,10 @@ export class CodeFenceNodeView implements NodeView {
   private renderHighlight() {
     const code = this.textarea.value;
     const lang = (this.node.attrs.lang || '').trim();
-    const lines = code.split('\n');
+    const lines = code.length === 0 ? [''] : code.split('\n');
 
     this.lineNumsEl.style.display = this.ctx.getShowLineNumbers() ? 'block' : 'none';
-    this.lineNumsEl.textContent = lines.map((_, i) => String(i + 1)).join('\n');
+    this.lineNumsEl.textContent = lines.map((_, i) => String(i + 1)).join('\n') + '\n';
 
     try {
       if (lang && hljs.getLanguage(lang)) {
@@ -508,20 +541,31 @@ export class MermaidNodeView implements NodeView {
     this.dom.className = 'mermaid-widget';
     this.dom.contentEditable = 'false';
 
+    const topBar = document.createElement('div');
+    topBar.className = 'mermaid-topbar';
+
     const editBtn = document.createElement('button');
+    editBtn.type = 'button';
     editBtn.className = 'mermaid-edit-btn';
-    editBtn.innerHTML = `${svgIcon('code2', 13)}<span>Mermaid</span>`;
+    const syncBtnLabel = () => {
+      const isEditing = this.dom.classList.contains('editing');
+      editBtn.innerHTML = `${svgIcon(isEditing ? 'check' : 'code2', 12)}<span>${isEditing ? t('mermaid.done') : t('mermaid.edit')}</span>`;
+    };
+    syncBtnLabel();
     editBtn.onclick = () => {
       this.dom.classList.toggle('editing');
+      syncBtnLabel();
       if (this.dom.classList.contains('editing')) {
         this.textarea.focus();
       }
     };
+    topBar.appendChild(editBtn);
 
     this.preview = document.createElement('div');
     this.preview.className = 'mermaid-preview';
     this.preview.addEventListener('dblclick', () => {
       this.dom.classList.toggle('editing');
+      syncBtnLabel();
     });
 
     const editor = document.createElement('div');
@@ -542,7 +586,7 @@ export class MermaidNodeView implements NodeView {
     });
 
     editor.appendChild(this.textarea);
-    this.dom.append(editBtn, this.preview, editor);
+    this.dom.append(topBar, this.preview, editor);
 
     this.renderDiagram(node.attrs.code || '');
   }
@@ -700,7 +744,7 @@ export class ImageNodeView implements NodeView {
 }
 
 // ============================================================================
-// 6. Task List Item NodeView
+// 6. Task List Item NodeView (Custom Crisp Vector Rounded Checkbox)
 // ============================================================================
 export class TaskItemNodeView implements NodeView {
   dom: HTMLElement;
@@ -708,7 +752,7 @@ export class TaskItemNodeView implements NodeView {
   private node: PMNode;
   private view: EditorView;
   private getPos: () => number | undefined;
-  private checkbox: HTMLInputElement;
+  private checkbox: HTMLButtonElement;
 
   constructor(node: PMNode, view: EditorView, getPos: () => number | undefined) {
     this.node = node;
@@ -718,16 +762,19 @@ export class TaskItemNodeView implements NodeView {
     this.dom = document.createElement('li');
     this.dom.className = `task-item${node.attrs.checked ? ' checked' : ''}`;
 
-    this.checkbox = document.createElement('input');
-    this.checkbox.type = 'checkbox';
-    this.checkbox.checked = Boolean(node.attrs.checked);
+    this.checkbox = document.createElement('button');
+    this.checkbox.type = 'button';
+    this.checkbox.className = 'task-checkbox';
+    this.checkbox.setAttribute('role', 'checkbox');
     this.checkbox.contentEditable = 'false';
-    this.checkbox.addEventListener('change', () => {
+    this.syncChecked(Boolean(node.attrs.checked));
+    this.checkbox.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const next = !this.node.attrs.checked;
       const pos = this.getPos();
       if (pos !== undefined) {
-        this.view.dispatch(
-          this.view.state.tr.setNodeMarkup(pos, undefined, { checked: this.checkbox.checked })
-        );
+        this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, { checked: next }));
       }
     });
 
@@ -737,24 +784,30 @@ export class TaskItemNodeView implements NodeView {
     this.dom.append(this.checkbox, this.contentDOM);
   }
 
+  private syncChecked(checked: boolean) {
+    this.checkbox.setAttribute('aria-checked', checked ? 'true' : 'false');
+    this.checkbox.classList.toggle('checked', checked);
+    this.checkbox.innerHTML = checked ? svgIcon('check', 11) : '';
+  }
+
   update(node: PMNode): boolean {
     if (node.type !== this.node.type) return false;
     this.node = node;
-    this.checkbox.checked = Boolean(node.attrs.checked);
+    this.syncChecked(Boolean(node.attrs.checked));
     this.dom.className = `task-item${node.attrs.checked ? ' checked' : ''}`;
     return true;
   }
 }
 
 // ============================================================================
-// 7. Callout Block NodeView (Crisp SVG Icon + Custom Popover Switcher, NO <select>!)
+// 7. Callout Block NodeView (Semantic-Colored Compact Popover + Chevron)
 // ============================================================================
-const CALLOUT_META: Record<string, { icon: IconName; label: string }> = {
-  note: { icon: 'info', label: 'Note' },
-  tip: { icon: 'lightbulb', label: 'Tip' },
-  important: { icon: 'alertCircle', label: 'Important' },
-  warning: { icon: 'alertTriangle', label: 'Warning' },
-  caution: { icon: 'flame', label: 'Caution' },
+const CALLOUT_META: Record<string, { icon: IconName; label: string; color: string }> = {
+  note: { icon: 'info', label: 'Note', color: '#2563eb' },
+  tip: { icon: 'lightbulb', label: 'Tip', color: '#16a34a' },
+  important: { icon: 'alertCircle', label: 'Important', color: '#9333ea' },
+  warning: { icon: 'alertTriangle', label: 'Warning', color: '#d97706' },
+  caution: { icon: 'flame', label: 'Caution', color: '#dc2626' },
 };
 
 export class CalloutNodeView implements NodeView {
@@ -780,18 +833,21 @@ export class CalloutNodeView implements NodeView {
     this.headerBtn.onclick = (e) => {
       e.stopPropagation();
       const rect = this.headerBtn.getBoundingClientRect();
+      const activeKind = this.node.attrs.kind || 'note';
       showContextMenu(
         rect.left,
         rect.bottom + 4,
         Object.entries(CALLOUT_META).map(([kind, meta]) => ({
-          label: `${svgIcon(meta.icon, 14)} ${meta.label}`,
+          label: `<span style="color:${meta.color};display:inline-flex;align-items:center">${svgIcon(meta.icon, 14)}</span><span>${meta.label}</span>`,
+          checked: kind === activeKind,
           action: () => {
             const pos = getPos();
             if (pos !== undefined) {
               view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { kind }));
             }
           },
-        }))
+        })),
+        { compact: true, anchorRect: rect }
       );
     };
 
@@ -803,7 +859,7 @@ export class CalloutNodeView implements NodeView {
 
   private renderHeader(kind: string) {
     const meta = CALLOUT_META[kind] || CALLOUT_META.note;
-    this.headerBtn.innerHTML = `${svgIcon(meta.icon, 15)}<span>${meta.label}</span>`;
+    this.headerBtn.innerHTML = `${svgIcon(meta.icon, 15)}<span>${meta.label}</span><span class="callout-caret">${svgIcon('chevronDown', 12)}</span>`;
   }
 
   update(node: PMNode): boolean {
@@ -817,12 +873,34 @@ export class CalloutNodeView implements NodeView {
 }
 
 // ============================================================================
-// 8. Front Matter NodeView (Quiet Editorial YAML Metadata Block)
+// 8. Front Matter NodeView (Crisp YAML Key/Value Highlight + Collapsible)
 // ============================================================================
+function highlightYamlHtml(raw: string): string {
+  const esc = (s: string) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return (
+    raw
+      .split('\n')
+      .map((line) => {
+        if (/^\s*#/.test(line)) {
+          return `<span class="yaml-comment">${esc(line)}</span>`;
+        }
+        const kv = line.match(/^(\s*[\w.-]+)(\s*:\s*)(.*)$/);
+        if (kv) {
+          return `<span class="yaml-key">${esc(kv[1])}</span><span class="yaml-punct">${esc(kv[2])}</span><span class="yaml-val">${esc(kv[3])}</span>`;
+        }
+        return `<span class="yaml-val">${esc(line)}</span>`;
+      })
+      .join('\n') + '\n'
+  );
+}
+
 export class FrontMatterNodeView implements NodeView {
   dom: HTMLElement;
   private node: PMNode;
   private textarea: HTMLTextAreaElement;
+  private previewPre: HTMLPreElement;
+  private collapsed = false;
 
   constructor(node: PMNode, view: EditorView, getPos: () => number | undefined) {
     this.node = node;
@@ -830,28 +908,53 @@ export class FrontMatterNodeView implements NodeView {
     this.dom.className = 'frontmatter-widget';
     this.dom.contentEditable = 'false';
 
-    const badge = document.createElement('span');
-    badge.className = 'frontmatter-badge';
-    badge.textContent = 'YAML';
+    const header = document.createElement('div');
+    header.className = 'frontmatter-header';
+
+    const badgeBtn = document.createElement('button');
+    badgeBtn.type = 'button';
+    badgeBtn.className = 'frontmatter-badge-btn';
+    const syncToggle = () => {
+      badgeBtn.innerHTML = `${svgIcon(this.collapsed ? 'chevronRight' : 'chevronDown', 11)}<span>YAML</span>`;
+      this.dom.classList.toggle('collapsed', this.collapsed);
+    };
+    badgeBtn.onclick = () => {
+      this.collapsed = !this.collapsed;
+      syncToggle();
+    };
+    header.appendChild(badgeBtn);
+
+    const editorWrap = document.createElement('div');
+    editorWrap.className = 'frontmatter-editor-wrap';
+
+    this.previewPre = document.createElement('pre');
+    this.previewPre.className = 'frontmatter-pre';
 
     this.textarea = document.createElement('textarea');
     this.textarea.className = 'frontmatter-textarea';
+    this.textarea.spellcheck = false;
     this.textarea.value = node.attrs.yaml || '';
     this.textarea.placeholder = 'title: My Document\nauthor: Name\ntags: [markdown, rust]';
-    const autoSize = () => {
-      const lineCount = Math.max(2, (this.textarea.value || '').split('\n').length);
+
+    const syncHighlight = () => {
+      const val = this.textarea.value || '';
+      const lineCount = Math.max(2, val.split('\n').length);
       this.textarea.rows = lineCount;
+      this.previewPre.innerHTML = val ? highlightYamlHtml(val) : '';
     };
-    autoSize();
+    syncHighlight();
+
     this.textarea.addEventListener('input', () => {
-      autoSize();
+      syncHighlight();
       const pos = getPos();
       if (pos !== undefined) {
         view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { yaml: this.textarea.value }));
       }
     });
 
-    this.dom.append(badge, this.textarea);
+    editorWrap.append(this.previewPre, this.textarea);
+    this.dom.append(header, editorWrap);
+    syncToggle();
   }
 
   update(node: PMNode): boolean {
@@ -859,7 +962,9 @@ export class FrontMatterNodeView implements NodeView {
     this.node = node;
     if (this.textarea.value !== (node.attrs.yaml || '')) {
       this.textarea.value = node.attrs.yaml || '';
-      this.textarea.rows = Math.max(2, (this.textarea.value || '').split('\n').length);
+      const val = this.textarea.value || '';
+      this.textarea.rows = Math.max(2, val.split('\n').length);
+      this.previewPre.innerHTML = val ? highlightYamlHtml(val) : '';
     }
     return true;
   }

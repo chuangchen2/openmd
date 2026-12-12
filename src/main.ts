@@ -44,6 +44,7 @@ interface DocumentTab {
   dirty: boolean;
   lineEnding: 'lf' | 'crlf';
   encoding: string;
+  scrollTop?: number;
 }
 
 const WELCOME_DOC = `---
@@ -193,7 +194,7 @@ class OpenMdApp {
       onOpenRecent: (p) => this.openFileByPath(p),
     });
 
-    // 2. Tab Bar
+    // 2. Editor-scoped Tab Bar (lives inside editorPane so sidebar rises cleanly under topbar)
     this.tabbarEl = document.createElement('div');
     this.tabbarEl.className = 'tabbar';
 
@@ -215,9 +216,19 @@ class OpenMdApp {
           this.persistSettings();
         },
         getCurrentFilePath: () => this.activeTab.path,
+        getCurrentDocumentText: () => this.getCurrentMarkdown(),
+        onJumpToCurrentDocQuery: (query, line) => {
+          if (this.settings.source_mode) {
+            this.sourceEditor.scrollToLine(line);
+          } else {
+            this.wysiwyg.setFindQuery(query, false, false, false);
+          }
+        },
       },
       (this.settings.sidebar_tab as SidebarTab) || 'outline',
-      this.settings.sidebar_width || 260
+      this.settings.sidebar_width && this.settings.sidebar_width !== 260
+        ? this.settings.sidebar_width
+        : 280
     );
     this.sidebar.setVisible(this.settings.sidebar_visible);
 
@@ -263,7 +274,7 @@ class OpenMdApp {
     this.sourceHostEl = document.createElement('div');
     this.sourceHostEl.className = 'source-editor-host';
 
-    editorPane.append(this.findBar.el, this.editorScrollEl, this.sourceHostEl);
+    editorPane.append(this.tabbarEl, this.findBar.el, this.editorScrollEl, this.sourceHostEl);
     body.append(this.sidebar.el, this.sidebar.resizer, editorPane);
 
     // 4. Bottom Status Bar
@@ -277,7 +288,7 @@ class OpenMdApp {
       onZoomReset: () => this.setZoom(1.0),
     });
 
-    app.append(this.menubar.el, this.tabbarEl, body, this.statusBar.el);
+    app.append(this.menubar.el, body, this.statusBar.el);
 
     // Initialize Editors
     const actions = this.createActionMap();
@@ -379,56 +390,67 @@ class OpenMdApp {
   }
 
   private renderTabBar() {
+    const showTabs = this.tabs.length > 1;
+    this.tabbarEl.classList.toggle('hidden', !showTabs);
     this.tabbarEl.innerHTML = '';
-    for (const tab of this.tabs) {
-      const el = document.createElement('div');
-      el.className = `doc-tab${tab.id === this.activeTabId ? ' active' : ''}`;
-      el.title = tab.path || tab.name;
 
-      const title = document.createElement('span');
-      title.className = 'doc-tab-title';
-      title.textContent = tab.name;
+    if (showTabs) {
+      for (const tab of this.tabs) {
+        const el = document.createElement('div');
+        el.className = `doc-tab${tab.id === this.activeTabId ? ' active' : ''}`;
+        el.title = tab.path || tab.name;
 
-      el.appendChild(title);
-      if (tab.dirty) {
-        const dot = document.createElement('span');
-        dot.className = 'doc-tab-dirty';
-        el.appendChild(dot);
+        const title = document.createElement('span');
+        title.className = 'doc-tab-title';
+        title.textContent = tab.name;
+
+        el.appendChild(title);
+        if (tab.dirty) {
+          const dot = document.createElement('span');
+          dot.className = 'doc-tab-dirty';
+          el.appendChild(dot);
+        }
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'doc-tab-close';
+        closeBtn.innerHTML = svgIcon('x', 11);
+        closeBtn.onclick = (e) => {
+          e.stopPropagation();
+          this.closeTab(tab.id);
+        };
+        el.appendChild(closeBtn);
+
+        el.onclick = () => this.switchTab(tab.id);
+        this.tabbarEl.appendChild(el);
       }
 
-      const closeBtn = document.createElement('button');
-      closeBtn.className = 'doc-tab-close';
-      closeBtn.innerHTML = svgIcon('x', 11);
-      closeBtn.onclick = (e) => {
-        e.stopPropagation();
-        this.closeTab(tab.id);
-      };
-      el.appendChild(closeBtn);
-
-      el.onclick = () => this.switchTab(tab.id);
-      this.tabbarEl.appendChild(el);
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'tab-add-btn';
+      addBtn.innerHTML = svgIcon('plus', 14);
+      addBtn.title = `${t('file.new')} (Ctrl+N)`;
+      addBtn.onclick = () => this.newTab();
+      this.tabbarEl.appendChild(addBtn);
     }
-
-    const addBtn = document.createElement('button');
-    addBtn.className = 'tab-add-btn';
-    addBtn.innerHTML = svgIcon('plus', 14);
-    addBtn.title = `${t('file.new')} (Ctrl+N)`;
-    addBtn.onclick = () => this.newTab();
-    this.tabbarEl.appendChild(addBtn);
 
     const docTitle = `${this.activeTab.dirty ? '● ' : ''}${this.activeTab.name}`;
     document.title = `${docTitle} — OpenMD`;
-    this.menubar.setDocumentTitle(docTitle);
+    // Only show centered topbar document title when tabbar is hidden (single-tab zen mode)
+    this.menubar.setDocumentTitle(docTitle, !showTabs);
   }
 
   private switchTab(tabId: string) {
     if (tabId === this.activeTabId) return;
-    // Persist current editor content back to tab
+    // Persist current editor content & scroll position back to tab
     this.activeTab.content = this.getCurrentMarkdown();
+    this.activeTab.scrollTop = this.editorScrollEl.scrollTop;
+    this.wysiwyg.hideAllPopovers();
     this.activeTabId = tabId;
     const next = this.activeTab;
     this.wysiwyg.setMarkdown(next.content, this.settings.smart_punctuation);
     this.sourceEditor.setMarkdown(next.content);
+    this.editorScrollEl.scrollTop = next.scrollTop || 0;
     this.renderTabBar();
     this.updateStats(next.content);
     if (next.path) bridge.watchFile(next.path);
@@ -437,6 +459,8 @@ class OpenMdApp {
 
   private newTab(content = '', name = t('common.untitled')) {
     this.activeTab.content = this.getCurrentMarkdown();
+    this.activeTab.scrollTop = this.editorScrollEl.scrollTop;
+    this.wysiwyg.hideAllPopovers();
     const tab: DocumentTab = {
       id: `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       path: null,
@@ -445,11 +469,13 @@ class OpenMdApp {
       dirty: false,
       lineEnding: this.settings.default_line_ending,
       encoding: 'utf-8',
+      scrollTop: 0,
     };
     this.tabs.push(tab);
     this.activeTabId = tab.id;
     this.wysiwyg.setMarkdown(tab.content, this.settings.smart_punctuation);
     this.sourceEditor.setMarkdown(tab.content);
+    this.editorScrollEl.scrollTop = 0;
     this.renderTabBar();
     this.updateStats(tab.content);
     this.focusActiveEditor();
@@ -677,6 +703,7 @@ class OpenMdApp {
 
   // ---------- View & Mode Toggles ----------
   private toggleSourceMode() {
+    this.wysiwyg.hideAllPopovers();
     const enteringSource = !this.settings.source_mode;
     if (enteringSource) {
       const md = this.wysiwyg.getMarkdown();
@@ -768,6 +795,7 @@ class OpenMdApp {
   }
 
   private setZoom(level: number) {
+    this.wysiwyg.hideAllPopovers();
     this.settings.zoom_level = Math.round(Math.min(2.5, Math.max(0.5, level)) * 10) / 10;
     this.applyAppearanceSettings();
     this.persistSettings();
@@ -900,15 +928,21 @@ class OpenMdApp {
       newFile: () => this.newTab(),
       openFile: () => this.promptOpenFile(),
       openFolder: () => this.promptOpenFolder(),
-      quickOpen: () =>
-        showQuickOpenModal(this.workspaceRoot, this.settings.recent_files, (p) =>
-          this.openFileByPath(p)
-        ),
+      quickOpen: () => {
+        this.wysiwyg.hideAllPopovers();
+        showQuickOpenModal(
+          this.workspaceRoot,
+          this.settings.recent_files,
+          (p) => this.openFileByPath(p),
+          () => this.promptOpenFolder()
+        );
+      },
       saveFile: () => this.saveCurrentFile(false),
       saveFileAs: () => this.saveCurrentFile(true),
       formatDocument: () => this.formatCurrentDocument(),
       closeTab: () => this.closeTab(this.activeTabId),
-      openPreferences: () =>
+      openPreferences: () => {
+        this.wysiwyg.hideAllPopovers();
         showPreferencesModal(this.settings, this.themes, async (next) => {
           const langChanged = next.language !== this.settings.language;
           const themeChanged = next.theme !== this.settings.theme;
@@ -926,7 +960,8 @@ class OpenMdApp {
           this.applyAppearanceSettings();
           this.persistSettings();
           this.setupAutoSave();
-        }),
+        });
+      },
 
       // Exports
       exportPdf: () => window.print(),
@@ -1081,100 +1116,124 @@ class OpenMdApp {
       },
 
       // Help
-      showShortcuts: () => showShortcutsDialog(),
+      showShortcuts: () => {
+        this.wysiwyg.hideAllPopovers();
+        showShortcutsDialog();
+      },
       openWelcomeDoc: () => this.newTab(WELCOME_DOC, 'Welcome.md'),
-      showAbout: () => showAboutDialog(),
+      showAbout: () => {
+        this.wysiwyg.hideAllPopovers();
+        showAboutDialog();
+      },
     };
   }
 
   private bindGlobalShortcuts() {
     const actions = this.createActionMap();
-    window.addEventListener('keydown', (e) => {
-      const mod = e.ctrlKey || e.metaKey;
+    // Capture phase ensures Ctrl+/ toggles Source Mode BEFORE CodeMirror defaultKeymap's toggleComment!
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        const mod = e.ctrlKey || e.metaKey;
 
-      if (e.key === 'F8') {
-        e.preventDefault();
-        actions.toggleFocusMode();
-      } else if (e.key === 'F9') {
-        e.preventDefault();
-        actions.toggleTypewriterMode();
-      } else if (e.key === 'F11') {
-        e.preventDefault();
-        actions.toggleFullscreen();
-      } else if (mod && e.key === '/') {
-        e.preventDefault();
-        actions.toggleSourceMode();
-      } else if (mod && e.key === ',') {
-        e.preventDefault();
-        actions.openPreferences();
-      } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'n') {
-        e.preventDefault();
-        actions.newFile();
-      } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'o') {
-        e.preventDefault();
-        actions.openFile();
-      } else if (mod && !e.shiftKey && e.key.toLowerCase() === 's') {
-        e.preventDefault();
-        actions.saveFile();
-      } else if (mod && e.shiftKey && e.key.toLowerCase() === 's') {
-        e.preventDefault();
-        actions.saveFileAs();
-      } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'p') {
-        e.preventDefault();
-        actions.quickOpen();
-      } else if (mod && e.shiftKey && e.key.toLowerCase() === 'p') {
-        e.preventDefault();
-        actions.exportPdf();
-      } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'f') {
-        e.preventDefault();
-        actions.openFind();
-      } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'h') {
-        e.preventDefault();
-        actions.openReplace();
-      } else if (mod && e.shiftKey && e.key.toLowerCase() === 'f') {
-        e.preventDefault();
-        actions.openGlobalSearch();
-      } else if (mod && e.shiftKey && e.key.toLowerCase() === 'l') {
-        e.preventDefault();
-        actions.toggleSidebar();
-      } else if (mod && e.shiftKey && e.key === '1') {
-        e.preventDefault();
-        actions.showOutlineTab();
-      } else if (mod && e.shiftKey && e.key === '2') {
-        e.preventDefault();
-        actions.showFilesTab();
-      } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        actions.link();
-      } else if (mod && !e.shiftKey && e.key.toLowerCase() === 't') {
-        e.preventDefault();
-        actions.insertTable();
-      } else if (mod && e.shiftKey && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        actions.insertCodeFence();
-      } else if (mod && e.shiftKey && e.key.toLowerCase() === 'm') {
-        e.preventDefault();
-        actions.insertMathBlock();
-      } else if (mod && e.shiftKey && e.key.toLowerCase() === 'q') {
-        e.preventDefault();
-        actions.toggleQuote();
-      } else if (mod && e.shiftKey && e.key.toLowerCase() === 'i') {
-        e.preventDefault();
-        actions.image();
-      } else if (mod && e.key === '\\') {
-        e.preventDefault();
-        actions.clearFormat();
-      } else if (mod && !e.shiftKey && e.key === '=') {
-        e.preventDefault();
-        actions.promoteHeading();
-      } else if (mod && !e.shiftKey && e.key === '-') {
-        e.preventDefault();
-        actions.demoteHeading();
-      } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'w') {
-        e.preventDefault();
-        actions.closeTab();
-      }
-    });
+        if (e.key === 'F8') {
+          e.preventDefault();
+          actions.toggleFocusMode();
+        } else if (e.key === 'F9') {
+          e.preventDefault();
+          actions.toggleTypewriterMode();
+        } else if (e.key === 'F11') {
+          e.preventDefault();
+          actions.toggleFullscreen();
+        } else if (mod && (e.key === '/' || e.code === 'Slash')) {
+          e.preventDefault();
+          e.stopPropagation();
+          actions.toggleSourceMode();
+        } else if (mod && e.key === ',') {
+          e.preventDefault();
+          actions.openPreferences();
+        } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'n') {
+          e.preventDefault();
+          actions.newFile();
+        } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'o') {
+          e.preventDefault();
+          actions.openFile();
+        } else if (mod && !e.shiftKey && e.key.toLowerCase() === 's') {
+          e.preventDefault();
+          actions.saveFile();
+        } else if (mod && e.shiftKey && e.key.toLowerCase() === 's') {
+          e.preventDefault();
+          actions.saveFileAs();
+        } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'p') {
+          e.preventDefault();
+          actions.quickOpen();
+        } else if (mod && e.shiftKey && e.key.toLowerCase() === 'p') {
+          e.preventDefault();
+          actions.exportPdf();
+        } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'f') {
+          e.preventDefault();
+          actions.openFind();
+        } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'h') {
+          e.preventDefault();
+          actions.openReplace();
+        } else if (mod && e.shiftKey && e.key.toLowerCase() === 'f') {
+          e.preventDefault();
+          actions.openGlobalSearch();
+        } else if (mod && e.shiftKey && e.key.toLowerCase() === 'l') {
+          e.preventDefault();
+          actions.toggleSidebar();
+        } else if (mod && e.shiftKey && e.key === '1') {
+          e.preventDefault();
+          actions.showOutlineTab();
+        } else if (mod && e.shiftKey && e.key === '2') {
+          e.preventDefault();
+          actions.showFilesTab();
+        } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          actions.link();
+        } else if (mod && !e.shiftKey && e.key.toLowerCase() === 't') {
+          e.preventDefault();
+          actions.insertTable();
+        } else if (mod && e.shiftKey && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          actions.insertCodeFence();
+        } else if (mod && e.shiftKey && e.key.toLowerCase() === 'm') {
+          e.preventDefault();
+          actions.insertMathBlock();
+        } else if (mod && e.shiftKey && e.key.toLowerCase() === 'q') {
+          e.preventDefault();
+          actions.toggleQuote();
+        } else if (mod && e.shiftKey && e.key.toLowerCase() === 'i') {
+          e.preventDefault();
+          actions.image();
+        } else if (mod && e.key === '\\') {
+          e.preventDefault();
+          actions.clearFormat();
+        } else if (mod && ((e.shiftKey && (e.key === '=' || e.key === '+' || e.code === 'Equal')) || e.code === 'NumpadAdd')) {
+          e.preventDefault();
+          e.stopPropagation();
+          actions.zoomIn();
+        } else if (mod && ((e.shiftKey && (e.key === '-' || e.key === '_' || e.code === 'Minus')) || e.code === 'NumpadSubtract')) {
+          e.preventDefault();
+          e.stopPropagation();
+          actions.zoomOut();
+        } else if (mod && e.shiftKey && (e.key === '0' || e.key === ')' || e.code === 'Digit0')) {
+          e.preventDefault();
+          e.stopPropagation();
+          actions.zoomReset();
+        } else if (mod && !e.shiftKey && e.key === '=') {
+          e.preventDefault();
+          actions.promoteHeading();
+        } else if (mod && !e.shiftKey && e.key === '-') {
+          e.preventDefault();
+          actions.demoteHeading();
+        } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'w') {
+          e.preventDefault();
+          actions.closeTab();
+        }
+      },
+      true
+    );
   }
 }
 

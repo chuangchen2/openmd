@@ -1,7 +1,11 @@
 /* ============================================================================
-   OpenMD Built-in Themes (Distinct Editorial Personalities)
+   OpenMD Built-in Themes (Distinct Editorial Personalities + Decoupled UI Sans)
    GitHub | Night | Newsprint | Pixyll | Whitey | Gothic
    ============================================================================ */
+
+:root {
+  --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
+}
 
 /* 1. GitHub — Crisp modern technical precision */
 body.theme-github {
@@ -11,30 +15,32 @@ body.theme-github {
   --chrome-bg: #f3f5f8;
   --text-color: #24292f;
   --heading-color: #111827;
-  --muted-color: #6b7280;
+  --muted-color: #64707d;
   --accent-color: #0969da;
   --accent-soft: rgba(9, 105, 218, 0.09);
-  --border-color: rgba(15, 23, 42, 0.1);
-  --border-subtle: rgba(15, 23, 42, 0.06);
+  --primary-btn-bg: #0969da;
+  --primary-btn-fg: #ffffff;
+  --border-color: rgba(15, 23, 42, 0.11);
+  --border-subtle: rgba(15, 23, 42, 0.065);
   --code-bg: #f6f8fa;
-  --code-inline-bg: rgba(175, 184, 193, 0.18);
-  --code-inline-border: rgba(15, 23, 42, 0.08);
+  --code-inline-bg: rgba(175, 184, 193, 0.16);
+  --code-inline-border: rgba(15, 23, 42, 0.07);
   --quote-border: rgba(15, 23, 42, 0.18);
   --quote-bg: rgba(246, 248, 250, 0.7);
   --table-head-bg: #f6f8fa;
-  --table-stripe-bg: rgba(248, 250, 252, 0.7);
+  --table-stripe-bg: rgba(248, 250, 252, 0.65);
   --hover-bg: rgba(15, 23, 42, 0.045);
   --active-bg: rgba(9, 105, 218, 0.1);
-  --menu-bg: rgba(255, 255, 255, 0.96);
+  --menu-bg: rgba(255, 255, 255, 0.97);
   --bubble-bg: #1e2430;
   --bubble-fg: #f3f4f6;
   --shadow: 0 10px 30px rgba(15, 23, 42, 0.1), 0 1px 3px rgba(15, 23, 42, 0.06);
-  --mark-bg: #fef08a;
+  --mark-bg: rgba(251, 191, 36, 0.28);
   --mark-fg: #1f2328;
   --scrollbar-thumb: rgba(15, 23, 42, 0.16);
   --scrollbar-hover: rgba(15, 23, 42, 0.3);
-  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
-  --font-heading: var(--font-body);
+  --font-body: var(--font-ui);
+  --font-heading: var(--font-ui);
 }
 
 /* 2. Night — Three-tier low-glare deep slate */
@@ -42,62 +48,66 @@ body.theme-night {
   color-scheme: dark;
   --bg-color: #232730;
   --side-bar-bg: #1e222a;
-  --chrome-bg: #191c23;
-  --text-color: #d6dce6;
-  --heading-color: #eef2f8;
-  --muted-color: #848e9f;
+  --chrome-bg: #181b22;
+  --text-color: #d8dee9;
+  --heading-color: #f1f5f9;
+  --muted-color: #939fb3;
   --accent-color: #61afef;
-  --accent-soft: rgba(97, 175, 239, 0.14);
-  --border-color: rgba(255, 255, 255, 0.09);
-  --border-subtle: rgba(255, 255, 255, 0.055);
-  --code-bg: #1b1f27;
+  --accent-soft: rgba(97, 175, 239, 0.15);
+  --primary-btn-bg: #2563eb;
+  --primary-btn-fg: #ffffff;
+  --border-color: rgba(255, 255, 255, 0.1);
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --code-bg: #1a1e26;
   --code-inline-bg: rgba(255, 255, 255, 0.075);
   --code-inline-border: rgba(255, 255, 255, 0.09);
-  --quote-border: rgba(97, 175, 239, 0.4);
+  --quote-border: rgba(97, 175, 239, 0.42);
   --quote-bg: rgba(255, 255, 255, 0.025);
   --table-head-bg: #292e39;
   --table-stripe-bg: rgba(255, 255, 255, 0.018);
-  --hover-bg: rgba(255, 255, 255, 0.06);
+  --hover-bg: rgba(255, 255, 255, 0.065);
   --active-bg: rgba(97, 175, 239, 0.18);
-  --menu-bg: rgba(32, 36, 45, 0.97);
-  --bubble-bg: #14171d;
-  --bubble-fg: #eef2f8;
+  --menu-bg: rgba(31, 35, 44, 0.97);
+  --bubble-bg: #13161c;
+  --bubble-fg: #f1f5f9;
   --shadow: 0 14px 36px rgba(0, 0, 0, 0.52), 0 1px 4px rgba(0, 0, 0, 0.3);
-  --mark-bg: rgba(217, 169, 32, 0.35);
+  --mark-bg: rgba(217, 169, 32, 0.32);
   --mark-fg: #fef08a;
-  --scrollbar-thumb: rgba(255, 255, 255, 0.14);
-  --scrollbar-hover: rgba(255, 255, 255, 0.28);
-  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
-  --font-heading: var(--font-body);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.15);
+  --scrollbar-hover: rgba(255, 255, 255, 0.3);
+  --font-body: var(--font-ui);
+  --font-heading: var(--font-ui);
 }
 
 /* 3. Newsprint — Warm archival editorial serif paper */
 body.theme-newsprint {
   color-scheme: light;
   --bg-color: #f4f1ea;
-  --side-bar-bg: #ece8df;
-  --chrome-bg: #e6e1d7;
+  --side-bar-bg: #ece7dd;
+  --chrome-bg: #e5e0d5;
   --text-color: #241b15;
   --heading-color: #16110d;
-  --muted-color: #72695e;
+  --muted-color: #6e655a;
   --accent-color: #0b5a8a;
   --accent-soft: rgba(11, 90, 138, 0.1);
-  --border-color: rgba(36, 27, 21, 0.12);
-  --border-subtle: rgba(36, 27, 21, 0.07);
-  --code-bg: #ebe7de;
+  --primary-btn-bg: #0b5a8a;
+  --primary-btn-fg: #ffffff;
+  --border-color: rgba(36, 27, 21, 0.14);
+  --border-subtle: rgba(36, 27, 21, 0.08);
+  --code-bg: #ebe6dc;
   --code-inline-bg: rgba(36, 27, 21, 0.06);
   --code-inline-border: rgba(36, 27, 21, 0.1);
   --quote-border: #8d8274;
   --quote-bg: rgba(36, 27, 21, 0.025);
-  --table-head-bg: #e8e3d9;
+  --table-head-bg: #e8e2d7;
   --table-stripe-bg: rgba(36, 27, 21, 0.018);
-  --hover-bg: rgba(36, 27, 21, 0.05);
+  --hover-bg: rgba(36, 27, 21, 0.055);
   --active-bg: rgba(11, 90, 138, 0.11);
-  --menu-bg: rgba(248, 246, 240, 0.97);
+  --menu-bg: rgba(246, 243, 236, 0.98);
   --bubble-bg: #241b15;
   --bubble-fg: #f4f1ea;
-  --shadow: 0 10px 28px rgba(36, 27, 21, 0.12);
-  --mark-bg: #f6e08e;
+  --shadow: 0 10px 28px rgba(36, 27, 21, 0.13);
+  --mark-bg: rgba(234, 179, 8, 0.28);
   --mark-fg: #1f140d;
   --scrollbar-thumb: rgba(36, 27, 21, 0.18);
   --scrollbar-hover: rgba(36, 27, 21, 0.34);
@@ -107,12 +117,12 @@ body.theme-newsprint {
 
 body.theme-newsprint #write h1 {
   letter-spacing: -0.01em;
-  border-bottom: 2px double var(--border-color);
+  border-bottom: 3px double var(--border-color) !important;
   padding-bottom: 0.35em;
 }
 
 body.theme-newsprint #write hr {
-  border-top: 3px double var(--border-color);
+  border-top: 3px double var(--border-color) !important;
 }
 
 body.theme-newsprint #write blockquote {
@@ -123,15 +133,17 @@ body.theme-newsprint #write blockquote {
 body.theme-pixyll {
   color-scheme: light;
   --bg-color: #ffffff;
-  --side-bar-bg: #f9fafb;
-  --chrome-bg: #f3f4f6;
+  --side-bar-bg: #f8f9fb;
+  --chrome-bg: #f2f4f7;
   --text-color: #333840;
   --heading-color: #181b20;
-  --muted-color: #7c8594;
+  --muted-color: #6f7887;
   --accent-color: #0070d8;
   --accent-soft: rgba(0, 112, 216, 0.09);
-  --border-color: rgba(24, 27, 32, 0.09);
-  --border-subtle: rgba(24, 27, 32, 0.055);
+  --primary-btn-bg: #0070d8;
+  --primary-btn-fg: #ffffff;
+  --border-color: rgba(24, 27, 32, 0.1);
+  --border-subtle: rgba(24, 27, 32, 0.06);
   --code-bg: #f7f8fa;
   --code-inline-bg: #f1f3f6;
   --code-inline-border: rgba(24, 27, 32, 0.08);
@@ -145,7 +157,7 @@ body.theme-pixyll {
   --bubble-bg: #181b20;
   --bubble-fg: #ffffff;
   --shadow: 0 10px 28px rgba(0, 0, 0, 0.09);
-  --mark-bg: #fef08a;
+  --mark-bg: rgba(251, 191, 36, 0.28);
   --mark-fg: #181b20;
   --scrollbar-thumb: rgba(24, 27, 32, 0.15);
   --scrollbar-hover: rgba(24, 27, 32, 0.3);
@@ -166,11 +178,13 @@ body.theme-whitey {
   --chrome-bg: #efede7;
   --text-color: #383530;
   --heading-color: #1f1d1a;
-  --muted-color: #7c776f;
+  --muted-color: #726d65;
   --accent-color: #3d7ab8;
   --accent-soft: rgba(61, 122, 184, 0.1);
-  --border-color: rgba(31, 29, 26, 0.09);
-  --border-subtle: rgba(31, 29, 26, 0.055);
+  --primary-btn-bg: #3d7ab8;
+  --primary-btn-fg: #ffffff;
+  --border-color: rgba(31, 29, 26, 0.1);
+  --border-subtle: rgba(31, 29, 26, 0.06);
   --code-bg: #f4f2ec;
   --code-inline-bg: #eeebe4;
   --code-inline-border: rgba(31, 29, 26, 0.07);
@@ -180,11 +194,11 @@ body.theme-whitey {
   --table-stripe-bg: rgba(245, 243, 238, 0.5);
   --hover-bg: rgba(31, 29, 26, 0.045);
   --active-bg: rgba(61, 122, 184, 0.1);
-  --menu-bg: rgba(252, 251, 248, 0.97);
+  --menu-bg: rgba(252, 251, 248, 0.98);
   --bubble-bg: #262420;
   --bubble-fg: #fcfbf8;
   --shadow: 0 8px 24px rgba(31, 29, 26, 0.09);
-  --mark-bg: #fde68a;
+  --mark-bg: rgba(245, 194, 66, 0.28);
   --mark-fg: #1f1d1a;
   --scrollbar-thumb: rgba(31, 29, 26, 0.15);
   --scrollbar-hover: rgba(31, 29, 26, 0.28);
@@ -200,11 +214,13 @@ body.theme-gothic {
   --chrome-bg: #eaedf2;
   --text-color: #293038;
   --heading-color: #0f172a;
-  --muted-color: #64748b;
+  --muted-color: #606f85;
   --accent-color: #0e7490;
   --accent-soft: rgba(14, 116, 144, 0.1);
-  --border-color: rgba(15, 23, 42, 0.09);
-  --border-subtle: rgba(15, 23, 42, 0.055);
+  --primary-btn-bg: #0e7490;
+  --primary-btn-fg: #ffffff;
+  --border-color: rgba(15, 23, 42, 0.1);
+  --border-subtle: rgba(15, 23, 42, 0.06);
   --code-bg: #f1f5f9;
   --code-inline-bg: #e6edf3;
   --code-inline-border: rgba(15, 23, 42, 0.08);
@@ -218,7 +234,7 @@ body.theme-gothic {
   --bubble-bg: #0f172a;
   --bubble-fg: #f8fafc;
   --shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
-  --mark-bg: #fef08a;
+  --mark-bg: rgba(251, 191, 36, 0.26);
   --mark-fg: #0f172a;
   --scrollbar-thumb: rgba(15, 23, 42, 0.16);
   --scrollbar-hover: rgba(15, 23, 42, 0.3);
@@ -244,7 +260,7 @@ body.theme-night .hljs-title,
 body.theme-night .hljs-function,
 body.theme-night .hljs-section { color: #61afef; }
 body.theme-night .hljs-comment,
-body.theme-night .hljs-quote { color: #5c6370; font-style: italic; }
+body.theme-night .hljs-quote { color: #7f848e; font-style: italic; }
 body.theme-night .hljs-built_in,
 body.theme-night .hljs-type,
 body.theme-night .hljs-class .hljs-title { color: #e5c07b; }

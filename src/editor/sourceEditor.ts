@@ -5,6 +5,7 @@ import {
   type DecorationSet,
   lineNumbers,
   highlightActiveLine,
+  highlightActiveLineGutter,
   keymap,
 } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
@@ -17,20 +18,20 @@ import { highlightSelectionMatches } from '@codemirror/search';
 import { BRACKET_PAIRS, CLOSING_BRACKETS, MD_SINGLE_PAIRS } from './autoPair';
 
 const lightMarkdownHighlight = HighlightStyle.define([
-  { tag: t.heading1, color: '#0550ae', fontWeight: '700', fontSize: '1.22em' },
-  { tag: t.heading2, color: '#0550ae', fontWeight: '700', fontSize: '1.14em' },
-  { tag: t.heading3, color: '#0969da', fontWeight: '600', fontSize: '1.06em' },
+  { tag: t.heading1, color: '#0550ae', fontWeight: '700', fontSize: '1.16em' },
+  { tag: t.heading2, color: '#0550ae', fontWeight: '650', fontSize: '1.1em' },
+  { tag: t.heading3, color: '#0969da', fontWeight: '600', fontSize: '1.04em' },
   { tag: [t.heading4, t.heading5, t.heading6, t.heading], color: '#0969da', fontWeight: '600' },
   { tag: [t.processingInstruction, t.punctuation, t.meta], color: '#8b949e' },
   { tag: t.strong, color: '#953800', fontWeight: '700' },
   { tag: t.emphasis, color: '#8250df', fontStyle: 'italic' },
   { tag: t.strikethrough, color: '#6e7781', textDecoration: 'line-through' },
-  { tag: t.link, color: '#0969da', textDecoration: 'underline' },
+  { tag: t.link, color: '#0969da', textDecoration: 'none' },
   { tag: t.url, color: '#0a7c66', textDecoration: 'underline' },
-  { tag: t.monospace, color: '#cf222e', backgroundColor: 'rgba(175, 184, 193, 0.2)', borderRadius: '3px' },
+  { tag: t.monospace, color: '#24292f', backgroundColor: 'rgba(15, 23, 42, 0.045)', borderRadius: '3px' },
   { tag: t.quote, color: '#116329', fontStyle: 'italic' },
   { tag: t.list, color: '#bc4c00', fontWeight: '600' },
-  { tag: t.contentSeparator, color: '#8b949e', fontWeight: '700' },
+  { tag: t.contentSeparator, color: '#8b949e', fontWeight: '600' },
   // Nested code fence language highlighting
   { tag: [t.keyword, t.operatorKeyword, t.controlKeyword, t.definitionKeyword], color: '#cf222e', fontWeight: '600' },
   { tag: [t.string, t.special(t.string)], color: '#0a3069' },
@@ -40,24 +41,24 @@ const lightMarkdownHighlight = HighlightStyle.define([
   { tag: [t.typeName, t.className, t.namespace], color: '#953800' },
   { tag: [t.propertyName, t.attributeName], color: '#0550ae' },
   { tag: t.tagName, color: '#116329' },
-  { tag: t.operator, color: '#cf222e' },
+  { tag: t.operator, color: '#57606a' },
 ]);
 
 const darkMarkdownHighlight = HighlightStyle.define([
-  { tag: t.heading1, color: '#61afef', fontWeight: '700', fontSize: '1.22em' },
-  { tag: t.heading2, color: '#61afef', fontWeight: '700', fontSize: '1.14em' },
-  { tag: t.heading3, color: '#56b6c2', fontWeight: '600', fontSize: '1.06em' },
+  { tag: t.heading1, color: '#61afef', fontWeight: '700', fontSize: '1.16em' },
+  { tag: t.heading2, color: '#61afef', fontWeight: '650', fontSize: '1.1em' },
+  { tag: t.heading3, color: '#56b6c2', fontWeight: '600', fontSize: '1.04em' },
   { tag: [t.heading4, t.heading5, t.heading6, t.heading], color: '#56b6c2', fontWeight: '600' },
   { tag: [t.processingInstruction, t.punctuation, t.meta], color: '#6b7280' },
   { tag: t.strong, color: '#e5c07b', fontWeight: '700' },
   { tag: t.emphasis, color: '#c678dd', fontStyle: 'italic' },
   { tag: t.strikethrough, color: '#7f848e', textDecoration: 'line-through' },
-  { tag: t.link, color: '#61afef', textDecoration: 'underline' },
+  { tag: t.link, color: '#61afef', textDecoration: 'none' },
   { tag: t.url, color: '#56b6c2', textDecoration: 'underline' },
-  { tag: t.monospace, color: '#98c379', backgroundColor: 'rgba(255, 255, 255, 0.08)', borderRadius: '3px' },
+  { tag: t.monospace, color: '#d6dce6', backgroundColor: 'rgba(255, 255, 255, 0.06)', borderRadius: '3px' },
   { tag: t.quote, color: '#98c379', fontStyle: 'italic' },
   { tag: t.list, color: '#d19a66', fontWeight: '600' },
-  { tag: t.contentSeparator, color: '#5c6370', fontWeight: '700' },
+  { tag: t.contentSeparator, color: '#5c6370', fontWeight: '600' },
   // Nested code fence language highlighting
   { tag: [t.keyword, t.operatorKeyword, t.controlKeyword, t.definitionKeyword], color: '#c678dd', fontWeight: '600' },
   { tag: [t.string, t.special(t.string)], color: '#98c379' },
@@ -70,7 +71,7 @@ const darkMarkdownHighlight = HighlightStyle.define([
   { tag: t.operator, color: '#56b6c2' },
 ]);
 
-const lightBaseTheme = EditorView.theme({
+const sharedEditorLayoutTheme = EditorView.theme({
   '&': {
     backgroundColor: 'var(--bg-color)',
     color: 'var(--text-color)',
@@ -78,17 +79,29 @@ const lightBaseTheme = EditorView.theme({
   '.cm-gutters': {
     backgroundColor: 'var(--side-bar-bg)',
     color: 'var(--muted-color)',
-    borderRight: '1px solid var(--border-color)',
+    borderRight: '1px solid var(--border-subtle)',
+    paddingRight: '6px',
+  },
+  '.cm-lineNumbers .cm-gutterElement': {
+    padding: '0 8px 0 14px',
+    minWidth: '40px',
+    opacity: '0.68',
+  },
+  '.cm-content': {
+    padding: '16px 24px 80px 18px',
   },
   '.cm-activeLine': {
     backgroundColor: 'var(--hover-bg)',
   },
   '.cm-activeLineGutter': {
     backgroundColor: 'var(--hover-bg)',
-    color: 'var(--text-color)',
+    color: 'var(--heading-color)',
+    fontWeight: '600',
+    opacity: '1',
   },
   '.cm-cursor': {
     borderLeftColor: 'var(--accent-color)',
+    borderLeftWidth: '2px',
   },
 });
 
@@ -235,6 +248,7 @@ export class SourceCodeEditor {
       extensions: [
         lineNumbers(),
         highlightActiveLine(),
+        highlightActiveLineGutter(),
         highlightSelectionMatches(),
         history(),
         markdown({ base: markdownLanguage, codeLanguages: languages }),
@@ -262,8 +276,8 @@ export class SourceCodeEditor {
 
   private buildThemeExtensions(isDark: boolean) {
     return isDark
-      ? [oneDark, syntaxHighlighting(darkMarkdownHighlight)]
-      : [lightBaseTheme, syntaxHighlighting(lightMarkdownHighlight)];
+      ? [oneDark, sharedEditorLayoutTheme, syntaxHighlighting(darkMarkdownHighlight)]
+      : [sharedEditorLayoutTheme, syntaxHighlighting(lightMarkdownHighlight)];
   }
 
   public getMarkdown(): string {

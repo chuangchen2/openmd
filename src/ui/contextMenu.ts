@@ -1,25 +1,43 @@
 import { t } from '../i18n';
+import { svgIcon } from './icons';
 
 export interface ContextMenuItem {
   label?: string;
   shortcut?: string;
+  checked?: boolean;
   separator?: boolean;
   action?: () => void;
 }
 
+export interface ContextMenuOptions {
+  compact?: boolean;
+  anchorRect?: DOMRect;
+}
+
 let activeMenu: HTMLElement | null = null;
+let activeCleanup: (() => void) | null = null;
 
 export function closeContextMenu() {
+  if (activeCleanup) {
+    activeCleanup();
+    activeCleanup = null;
+  }
   if (activeMenu) {
     activeMenu.remove();
     activeMenu = null;
   }
 }
 
-export function showContextMenu(x: number, y: number, items: ContextMenuItem[]) {
+export function showContextMenu(
+  x: number,
+  y: number,
+  items: ContextMenuItem[],
+  opts?: ContextMenuOptions
+) {
   closeContextMenu();
   const menu = document.createElement('div');
-  menu.className = 'menu-dropdown';
+  menu.className = `menu-dropdown${opts?.compact ? ' compact' : ''}`;
+  const hasChecks = items.some((it) => it.checked !== undefined);
 
   for (const item of items) {
     if (item.separator) {
@@ -29,8 +47,12 @@ export function showContextMenu(x: number, y: number, items: ContextMenuItem[]) 
       continue;
     }
     const btn = document.createElement('button');
-    btn.className = 'menu-item';
-    btn.innerHTML = `<span class="menu-item-left">${item.label || ''}</span>${
+    btn.type = 'button';
+    btn.className = `menu-item${item.checked ? ' active' : ''}`;
+    const checkHtml = hasChecks
+      ? `<span class="menu-check">${item.checked ? svgIcon('check', 13) : ''}</span>`
+      : '';
+    btn.innerHTML = `<span class="menu-item-left">${checkHtml}${item.label || ''}</span>${
       item.shortcut ? `<span class="menu-shortcut">${item.shortcut}</span>` : ''
     }`;
     btn.onclick = () => {
@@ -42,20 +64,42 @@ export function showContextMenu(x: number, y: number, items: ContextMenuItem[]) 
 
   document.body.appendChild(menu);
   const rect = menu.getBoundingClientRect();
-  const left = Math.min(x, window.innerWidth - rect.width - 10);
-  const top = Math.min(y, window.innerHeight - rect.height - 10);
-  menu.style.left = `${Math.max(6, left)}px`;
-  menu.style.top = `${Math.max(6, top)}px`;
+  const statusClearance = 36;
+  const left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 10));
+  let top = y;
+  if (top + rect.height > window.innerHeight - statusClearance) {
+    // Flip upward cleanly above anchor or cursor
+    top = opts?.anchorRect
+      ? Math.max(8, opts.anchorRect.top - rect.height - 4)
+      : Math.max(8, y - rect.height - 4);
+  }
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
 
   activeMenu = menu;
 
-  const dismiss = (e: MouseEvent) => {
+  const dismissMouse = (e: MouseEvent) => {
     if (!menu.contains(e.target as Node)) {
       closeContextMenu();
-      document.removeEventListener('mousedown', dismiss);
     }
   };
-  setTimeout(() => document.addEventListener('mousedown', dismiss), 0);
+  const dismissKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeContextMenu();
+    }
+  };
+  const timer = window.setTimeout(() => {
+    document.addEventListener('mousedown', dismissMouse);
+    window.addEventListener('keydown', dismissKey, true);
+  }, 0);
+
+  activeCleanup = () => {
+    window.clearTimeout(timer);
+    document.removeEventListener('mousedown', dismissMouse);
+    window.removeEventListener('keydown', dismissKey, true);
+  };
 }
 
 export function buildEditorContextMenuItems(

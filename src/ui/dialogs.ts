@@ -26,13 +26,18 @@ export function openModal(title: string, bodyEl: HTMLElement, footerButtons?: HT
 
   const card = document.createElement('div');
   card.className = `modal-card ${extraClass}`.trim();
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.setAttribute('aria-label', title);
 
   const header = document.createElement('div');
   header.className = 'modal-header';
   const titleSpan = document.createElement('span');
   titleSpan.textContent = title;
   const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
   closeBtn.className = 'icon-btn';
+  closeBtn.setAttribute('aria-label', t('pref.close'));
   closeBtn.innerHTML = svgIcon('x', 15);
 
   const close = () => {
@@ -306,54 +311,166 @@ export function showInsertImageDialog(
   };
 }
 
+function renderKeyCombo(keys: string[]): string {
+  return keys.map((k) => `<kbd>${k}</kbd>`).join('<span class="kbd-plus">+</span>');
+}
+
 export function showShortcutsDialog() {
-  const body = document.createElement('div');
-  body.style.fontSize = '13px';
-  body.innerHTML = `
-    <table class="shortcuts-table">
-      <tbody>
-        <tr><td><kbd>Ctrl + /</kbd></td><td>${t('view.sourceMode')}</td></tr>
-        <tr><td><kbd>F8</kbd> / <kbd>F9</kbd></td><td>${t('view.focusMode')} / ${t('view.typewriterMode')}</td></tr>
-        <tr><td><kbd>Ctrl + Shift + L</kbd></td><td>${t('view.sidebar')}</td></tr>
-        <tr><td><kbd>Ctrl + P</kbd></td><td>${t('file.quickOpen')}</td></tr>
-        <tr><td><kbd>Ctrl + Shift + F</kbd></td><td>${t('edit.searchFiles')}</td></tr>
-        <tr><td><kbd>Ctrl + F</kbd> / <kbd>Ctrl + H</kbd></td><td>${t('edit.find')} / ${t('edit.replace')}</td></tr>
-        <tr><td><kbd>Ctrl + 1..6</kbd> / <kbd>Ctrl + 0</kbd></td><td>${t('para.h1')}–H6 / ${t('para.normal')}</td></tr>
-        <tr><td><kbd>Ctrl + B / I / U / K</kbd></td><td>${t('fmt.bold')} / ${t('fmt.italic')} / ${t('fmt.underline')} / ${t('fmt.link')}</td></tr>
-        <tr><td><kbd>Ctrl + T</kbd> / <kbd>Ctrl + Shift + K / M</kbd></td><td>${t('para.table')} / ${t('para.codeFence')} / ${t('para.mathBlock')}</td></tr>
-        <tr><td><kbd>Ctrl + Wheel</kbd></td><td>${t('view.zoomIn')} / ${t('view.zoomOut')}</td></tr>
-        <tr><td><kbd>/</kbd></td><td>${t('slash.title')}</td></tr>
-        <tr><td><kbd>F2</kbd></td><td>${t('sidebar.rename')}</td></tr>
-      </tbody>
-    </table>
-  `;
-  const okBtn = document.createElement('button');
-  okBtn.className = 'primary-btn';
-  okBtn.textContent = t('pref.close');
-  const close = openModal(t('help.guide'), body, [okBtn]);
-  okBtn.onclick = close;
+  const wrap = document.createElement('div');
+  wrap.className = 'guide-modal-wrap';
+
+  const tabBar = document.createElement('div');
+  tabBar.className = 'guide-tabs';
+
+  const tabSyntaxBtn = document.createElement('button');
+  tabSyntaxBtn.type = 'button';
+  tabSyntaxBtn.className = 'guide-tab-btn active';
+  tabSyntaxBtn.innerHTML = `${svgIcon('bookOpen', 14)}<span>${t('guide.tab.syntax')}</span>`;
+
+  const tabShortBtn = document.createElement('button');
+  tabShortBtn.type = 'button';
+  tabShortBtn.className = 'guide-tab-btn';
+  tabShortBtn.innerHTML = `${svgIcon('keyboard', 14)}<span>${t('guide.tab.shortcuts')}</span>`;
+
+  tabBar.append(tabSyntaxBtn, tabShortBtn);
+
+  const panel = document.createElement('div');
+  panel.className = 'guide-panel';
+
+  const clean = (s: string) => s.replace(/\.{3}$|…$/, '');
+
+  const renderSyntax = () => {
+    const rows: Array<[string, string]> = [
+      ['# H1  /  ## H2  /  ### H3', `${t('para.h1')} ~ ${t('para.h3')}`],
+      ['**bold**   *italic*   ~~strike~~', `${t('fmt.bold')} / ${t('fmt.italic')} / ${t('fmt.strike')}`],
+      ['==highlight==   <u>underline</u>', `${t('fmt.highlight')} / ${t('fmt.underline')}`],
+      ['`inline code`   ^sup^   ~sub~', `${t('fmt.code')} / ${t('fmt.sup')} / ${t('fmt.sub')}`],
+      ['[text](url)   ![alt](image.png)', `${clean(t('fmt.link'))} / ${clean(t('fmt.image'))}`],
+      ['- [ ] Task   /   - [x] Done', t('para.taskList')],
+      ['> [!TIP] / [!NOTE] / [!WARNING]', t('slash.callout')],
+      ['```rust ... ```', t('para.codeFence')],
+      ['$E=mc^2$   /   $$\\int f(x)dx$$', `${t('fmt.inlineMath')} / ${t('para.mathBlock')}`],
+      ['```mermaid ... ```', t('para.mermaid')],
+      ['[TOC]   /   --- (YAML)   /   [^1]:', `${t('para.toc')} / Front Matter / ${t('para.footnote')}`],
+      ['/', t('slash.title')],
+    ];
+    panel.innerHTML = `
+      <div class="guide-grid">
+        ${rows
+          .map(
+            ([syn, desc]) =>
+              `<div class="guide-syntax-row"><code class="guide-syntax-code">${syn
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')}</code><span class="guide-syntax-desc">${desc}</span></div>`
+          )
+          .join('')}
+      </div>
+    `;
+  };
+
+  const renderShortcuts = () => {
+    const sections: Array<[string, Array<[string[], string]>]> = [
+      [
+        t('guide.cat.file'),
+        [
+          [['Ctrl', 'N'], t('file.new')],
+          [['Ctrl', 'O'], clean(t('file.open'))],
+          [['Ctrl', 'S'], t('file.save')],
+          [['Ctrl', 'P'], clean(t('file.quickOpen'))],
+          [['Ctrl', 'Shift', 'F'], clean(t('edit.searchFiles'))],
+          [['Ctrl', ','], clean(t('file.preferences'))],
+          [['F2'], t('sidebar.rename')],
+        ],
+      ],
+      [
+        t('guide.cat.edit'),
+        [
+          [['Ctrl', 'F'], clean(t('edit.find'))],
+          [['Ctrl', 'H'], clean(t('edit.replace'))],
+          [['Ctrl', 'B'], t('fmt.bold')],
+          [['Ctrl', 'I'], t('fmt.italic')],
+          [['Ctrl', 'U'], t('fmt.underline')],
+          [['Ctrl', 'K'], clean(t('fmt.link'))],
+          [['Ctrl', '\\'], t('fmt.clear')],
+        ],
+      ],
+      [
+        t('guide.cat.block'),
+        [
+          [['Ctrl', '1–6'], `${t('para.h1')}–${t('para.h6')}`],
+          [['Ctrl', '0'], t('para.normal')],
+          [['Ctrl', 'T'], clean(t('para.table'))],
+          [['Ctrl', 'Shift', 'K'], t('para.codeFence')],
+          [['Ctrl', 'Shift', 'M'], t('para.mathBlock')],
+          [['/'], t('slash.title')],
+        ],
+      ],
+      [
+        t('guide.cat.view'),
+        [
+          [['Ctrl', '/'], t('view.sourceMode')],
+          [['Ctrl', 'Shift', 'L'], t('view.sidebar')],
+          [['F8'], t('view.focusMode')],
+          [['F9'], t('view.typewriterMode')],
+          [['Ctrl', 'Shift', '+ / −'], `${t('view.zoomIn')} / ${t('view.zoomOut')}`],
+          [['Ctrl', 'Wheel'], `${t('view.zoomIn')} / ${t('view.zoomOut')}`],
+        ],
+      ],
+    ];
+
+    panel.innerHTML = sections
+      .map(
+        ([secTitle, items]) => `
+        <div class="guide-section">
+          <div class="guide-section-title">${secTitle}</div>
+          <div class="guide-shortcuts-list">
+            ${items
+              .map(
+                ([keys, desc]) =>
+                  `<div class="guide-shortcut-row"><span>${desc}</span><span class="guide-kbd-group">${renderKeyCombo(keys)}</span></div>`
+              )
+              .join('')}
+          </div>
+        </div>`
+      )
+      .join('');
+  };
+
+  tabSyntaxBtn.onclick = () => {
+    tabSyntaxBtn.classList.add('active');
+    tabShortBtn.classList.remove('active');
+    renderSyntax();
+  };
+  tabShortBtn.onclick = () => {
+    tabShortBtn.classList.add('active');
+    tabSyntaxBtn.classList.remove('active');
+    renderShortcuts();
+  };
+
+  wrap.append(tabBar, panel);
+  renderSyntax();
+  openModal(t('help.guide'), wrap, undefined, 'guide-modal');
 }
 
 export function showAboutDialog() {
   const body = document.createElement('div');
-  body.style.lineHeight = '1.7';
+  body.className = 'about-modal-body';
   body.innerHTML = `
-    <div style="text-align:center;padding:12px 0 16px">
-      <div style="display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px;filter:drop-shadow(0 6px 14px rgba(15,23,42,0.16))">${brandLogoSvg(56)}</div>
-      <div style="font-size:26px;font-weight:700;letter-spacing:-0.02em;color:var(--heading-color)">OpenMD</div>
-      <div style="font-size:12.5px;color:var(--muted-color);margin-top:2px">v1.3.0 — Rust + Tauri v2 + ProseMirror + CodeMirror 6</div>
+    <div class="about-hero">
+      <div class="about-logo-wrap">${brandLogoSvg(60)}</div>
+      <div class="about-title">OpenMD</div>
+      <div class="about-version-pill">v1.4.0</div>
+      <div class="about-tagline">${t('about.tagline')}</div>
     </div>
-    <p style="font-size:13.5px;margin:0 0 10px;color:var(--text-color)">
-      A fast, refined, Typora-compatible Markdown editor crafted in Rust with seamless live preview,
-      Source Code Mode, KaTeX math, Mermaid diagrams, multi-encoding support, Auto Pair,
-      and pure-Rust multi-format export (HTML, PDF, DOCX, EPUB, LaTeX, RTF, RST, MediaWiki, Plain Text, AST JSON).
-    </p>
+    <p class="about-desc">${t('about.desc')}</p>
+    <div class="about-meta-links">
+      <a class="about-link-pill" href="https://github.com/chuangchen2/openmd" target="_blank" rel="noreferrer">${svgIcon('externalLink', 12)}<span>${t('about.github')}</span></a>
+      <span class="about-meta-chip">Rust · Tauri v2 · ProseMirror · CodeMirror 6</span>
+      <span class="about-meta-chip">${t('about.license')}</span>
+    </div>
   `;
-  const okBtn = document.createElement('button');
-  okBtn.className = 'primary-btn';
-  okBtn.textContent = t('pref.close');
-  const close = openModal(t('help.about'), body, [okBtn], 'compact-modal');
-  okBtn.onclick = close;
+  openModal(t('help.about'), body, undefined, 'compact-modal about-modal');
 }
 
 export interface ExportSpec {

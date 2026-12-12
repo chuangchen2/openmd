@@ -20,6 +20,8 @@ export interface SidebarCallbacks {
   onWidthChange: (width: number) => void;
   onTabChange: (tab: SidebarTab) => void;
   getCurrentFilePath: () => string | null;
+  getCurrentDocumentText?: () => string;
+  onJumpToCurrentDocQuery?: (query: string, line: number) => void;
 }
 
 interface PendingCreate {
@@ -254,7 +256,11 @@ export class SidebarPanel {
     this.segPillEl.style.transform = `translateX(${activeIdx * 100}%)`;
   }
 
-  private renderEmptyState(icon: 'folderOpen' | 'listTree' | 'search', text: string, withOpenBtn = false): HTMLElement {
+  private renderEmptyState(
+    icon: 'folderOpen' | 'listTree' | 'search' | 'fileStack',
+    text: string,
+    withOpenBtn = false
+  ): HTMLElement {
     const empty = document.createElement('div');
     empty.className = 'sidebar-empty';
 
@@ -657,7 +663,7 @@ export class SidebarPanel {
 
   private renderArticles() {
     if (!this.workspaceRoot) {
-      this.contentEl.appendChild(this.renderEmptyState('folderOpen', t('sidebar.openFolderPrompt'), true));
+      this.contentEl.appendChild(this.renderEmptyState('fileStack', t('sidebar.emptyArticles'), true));
       return;
     }
 
@@ -698,11 +704,6 @@ export class SidebarPanel {
   }
 
   private renderSearch() {
-    if (!this.workspaceRoot) {
-      this.contentEl.appendChild(this.renderEmptyState('search', t('sidebar.openFolderPrompt'), true));
-      return;
-    }
-
     const searchBox = document.createElement('div');
     searchBox.className = 'sidebar-search-box';
     searchBox.innerHTML = svgIcon('search', 13, 'sidebar-search-icon');
@@ -710,7 +711,9 @@ export class SidebarPanel {
     const input = document.createElement('input');
     input.id = 'ws-search-input';
     input.className = 'sidebar-input';
-    input.placeholder = t('sidebar.searchPlaceholder');
+    input.placeholder = this.workspaceRoot
+      ? t('sidebar.searchPlaceholder')
+      : t('sidebar.searchInDocPlaceholder');
     input.value = this.searchQuery;
     searchBox.appendChild(input);
 
@@ -719,6 +722,7 @@ export class SidebarPanel {
 
     const makeFlag = (label: string, title: string, active: boolean, toggle: () => void) => {
       const b = document.createElement('button');
+      b.type = 'button';
       b.className = `flag-btn${active ? ' active' : ''}`;
       b.textContent = label;
       b.title = title;
@@ -741,10 +745,59 @@ export class SidebarPanel {
     input.oninput = () => {
       this.searchQuery = input.value;
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => this.runWorkspaceSearch(), 220);
+      timer = window.setTimeout(() => this.runWorkspaceSearch(), 180);
     };
 
     this.contentEl.append(searchBox, flags, resultsBox);
+
+    if (!this.workspaceRoot) {
+      // Allow live searching the active document even when no folder is open!
+      const q = this.searchQuery.trim();
+      if (!q) {
+        const hint = document.createElement('div');
+        hint.className = 'sidebar-search-hint';
+        hint.innerHTML = `<p>${t('sidebar.searchInDocHint')}</p>`;
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'sidebar-empty-btn';
+        openBtn.innerHTML = `${svgIcon('folderOpen', 13)}<span>${t('sidebar.openFolderBtn')}</span>`;
+        openBtn.onclick = () => this.cb.onOpenFolder();
+        hint.appendChild(openBtn);
+        resultsBox.appendChild(hint);
+        return;
+      }
+
+      const docText = this.cb.getCurrentDocumentText?.() || '';
+      const matches: Array<{ line: number; text: string }> = [];
+      try {
+        const src = this.searchRegex ? q : q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const wrapped = this.searchWord ? `\\b${src}\\b` : src;
+        const re = new RegExp(wrapped, this.searchCase ? '' : 'i');
+        docText.split('\n').forEach((lineText, idx) => {
+          if (re.test(lineText)) matches.push({ line: idx + 1, text: lineText.trim() });
+        });
+      } catch {
+        // invalid regex
+      }
+
+      if (matches.length === 0) {
+        resultsBox.appendChild(this.renderEmptyState('search', t('sidebar.noMatches')));
+        return;
+      }
+
+      const group = document.createElement('div');
+      group.className = 'search-file-group';
+      group.innerHTML = `<div class="search-file-header"><span style="display:inline-flex;align-items:center;gap:5px">${svgIcon('fileText', 13)} ${t('sidebar.searchInDocLabel')}</span><span>${matches.length}</span></div>`;
+      matches.slice(0, 60).forEach((m) => {
+        const item = document.createElement('div');
+        item.className = 'search-match-item';
+        item.textContent = `L${m.line}: ${m.text}`;
+        item.onclick = () => this.cb.onJumpToCurrentDocQuery?.(q, m.line);
+        group.appendChild(item);
+      });
+      resultsBox.appendChild(group);
+      return;
+    }
 
     if (this.searchQuery && this.searchResults.length === 0) {
       resultsBox.appendChild(this.renderEmptyState('search', t('sidebar.noMatches')));
@@ -767,7 +820,16 @@ export class SidebarPanel {
   }
 
   private async runWorkspaceSearch() {
-    if (!this.workspaceRoot || !isTauri() || !this.searchQuery.trim()) {
+    if (!this.workspaceRoot) {
+      this.renderContent();
+      const input = this.contentEl.querySelector<HTMLInputElement>('#ws-search-input');
+      if (input) {
+        input.focus();
+        input.selectionStart = input.selectionEnd = input.value.length;
+      }
+      return;
+    }
+    if (!isTauri() || !this.searchQuery.trim()) {
       this.searchResults = [];
       this.renderContent();
       return;

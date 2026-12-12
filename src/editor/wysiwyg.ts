@@ -182,6 +182,7 @@ interface SlashCommandItem {
   id: string;
   icon: IconName;
   labelKey: string;
+  hint: string;
   keywords: string;
   run: () => void;
 }
@@ -222,6 +223,7 @@ export class WysiwygEditor {
   private slashActiveIdx = 0;
   private slashRange: { from: number; to: number } | null = null;
   private suppressChange = false;
+  private suppressBubble = false;
 
   constructor(opts: WysiwygOptions) {
     this.opts = opts;
@@ -244,15 +246,17 @@ export class WysiwygEditor {
     this.slashPopup.className = 'slash-popup';
     document.body.appendChild(this.slashPopup);
 
-    // Dismiss floating popovers on outside click or scroll
+    // Dismiss or reposition floating popovers on outside click, scroll, or window resize
     opts.scrollContainer.addEventListener(
       'scroll',
       () => {
         this.hideLinkPopover();
         this.hideBubbleMenu();
+        this.updateTableToolbar();
       },
       { passive: true }
     );
+    window.addEventListener('resize', () => this.hideAllPopovers());
     document.addEventListener('mousedown', (e) => {
       const target = e.target as Node;
       if (!this.linkPopover.contains(target) && !this.opts.mount.contains(target)) {
@@ -260,6 +264,12 @@ export class WysiwygEditor {
       }
       if (!this.slashPopup.contains(target) && !this.opts.mount.contains(target)) {
         this.hideSlashPopup();
+      }
+      if (!this.tableToolbar.contains(target) && !this.opts.mount.contains(target)) {
+        this.tableToolbar.classList.remove('visible');
+      }
+      if (!this.bubbleMenu.contains(target) && !this.opts.mount.contains(target)) {
+        this.hideBubbleMenu();
       }
     });
 
@@ -477,6 +487,14 @@ export class WysiwygEditor {
     });
   }
 
+  public hideAllPopovers() {
+    this.tableToolbar.classList.remove('visible');
+    this.hideBubbleMenu();
+    this.hideLinkPopover();
+    this.hideSlashPopup();
+    this.hideEmojiPopup();
+  }
+
   public refreshTheme() {
     this.mermaidViews.forEach((mv) => mv.rerenderForTheme());
   }
@@ -499,10 +517,28 @@ export class WysiwygEditor {
   }
 
   public setMarkdown(markdown: string, smartPunctuation = false) {
+    this.hideAllPopovers();
     this.suppressChange = true;
     const doc = parseMarkdownToDoc(markdown);
     this.outline = this.extractHeadingsFromDoc(doc);
-    this.view.updateState(this.createState(doc, smartPunctuation));
+    let state = this.createState(doc, smartPunctuation);
+    // Avoid landing initial selection on leading atom nodes (e.g. front_matter / toc_block)
+    let firstTextPos: number | null = null;
+    doc.descendants((node, pos) => {
+      if (firstTextPos !== null) return false;
+      if (node.isTextblock && node.type !== S.nodes.code_block) {
+        firstTextPos = pos + 1;
+        return false;
+      }
+    });
+    if (firstTextPos !== null) {
+      try {
+        state = state.apply(state.tr.setSelection(TextSelection.create(doc, firstTextPos)));
+      } catch {
+        // fallback to default selection
+      }
+    }
+    this.view.updateState(state);
     this.suppressChange = false;
     this.refreshOutline();
   }
@@ -767,8 +803,11 @@ export class WysiwygEditor {
     if (!fs || fs.matches.length === 0) return { total: 0, current: 0 };
     const m = fs.matches[fs.activeIndex];
     if (m) {
+      this.suppressBubble = true;
       const tr = this.view.state.tr.setSelection(TextSelection.create(this.view.state.doc, m.from, m.to)).scrollIntoView();
       this.view.dispatch(tr);
+      this.suppressBubble = false;
+      this.hideBubbleMenu();
     }
     return { total: fs.matches.length, current: fs.activeIndex + 1 };
   }
@@ -826,26 +865,28 @@ export class WysiwygEditor {
   private createTableToolbar(): HTMLElement {
     const bar = document.createElement('div');
     bar.className = 'table-floating-toolbar';
-    const btns: Array<[IconName, string, () => void, boolean?]> = [
+    const btns: Array<[IconName, string, () => void, boolean?, string?]> = [
       ['rowBefore', t('table.addRowBefore'), this.tableAddRowBefore],
       ['rowAfter', t('table.addRowAfter'), this.tableAddRowAfter],
       ['rowDelete', t('table.deleteRow'), this.tableDeleteRow],
       ['colBefore', t('table.addColBefore'), this.tableAddColBefore],
       ['colAfter', t('table.addColAfter'), this.tableAddColAfter],
       ['colDelete', t('table.deleteCol'), this.tableDeleteCol],
-      ['alignLeft', t('table.alignLeft'), () => this.tableAlign('left')],
-      ['alignCenter', t('table.alignCenter'), () => this.tableAlign('center')],
-      ['alignRight', t('table.alignRight'), () => this.tableAlign('right')],
+      ['alignLeft', t('table.alignLeft'), () => this.tableAlign('left'), false, 'left'],
+      ['alignCenter', t('table.alignCenter'), () => this.tableAlign('center'), false, 'center'],
+      ['alignRight', t('table.alignRight'), () => this.tableAlign('right'), false, 'right'],
       ['trash2', t('table.deleteTable'), this.tableDelete, true],
     ];
-    btns.forEach(([ic, title, fn, danger], idx) => {
+    btns.forEach(([ic, title, fn, danger, alignKey], idx) => {
       if (idx === 3 || idx === 6 || idx === 9) {
         const div = document.createElement('span');
         div.className = 'tb-divider';
         bar.appendChild(div);
       }
       const b = document.createElement('button');
+      b.type = 'button';
       b.className = `table-tb-btn${danger ? ' danger' : ''}`;
+      if (alignKey) b.dataset.align = alignKey;
       b.innerHTML = svgIcon(ic, 14);
       b.title = title;
       b.onmousedown = (e) => {
@@ -863,10 +904,48 @@ export class WysiwygEditor {
       return;
     }
     try {
-      const coords = this.view.coordsAtPos(this.view.state.selection.from);
-      this.tableToolbar.style.left = `${Math.max(12, Math.min(window.innerWidth - 360, coords.left))}px`;
-      this.tableToolbar.style.top = `${Math.max(76, coords.top - 44)}px`;
+      const { $from } = this.view.state.selection;
+      let cellAlign: string | null = null;
+      for (let d = $from.depth; d > 0; d--) {
+        const n = $from.node(d);
+        if (n.type === S.nodes.table_cell || n.type === S.nodes.table_header) {
+          cellAlign = n.attrs.align || 'left';
+          break;
+        }
+      }
+      this.tableToolbar.querySelectorAll<HTMLButtonElement>('[data-align]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.align === cellAlign);
+      });
+
+      const domNode = this.view.domAtPos($from.pos).node;
+      const el = domNode instanceof HTMLElement ? domNode : domNode.parentElement;
+      const tableEl = el?.closest('table');
+      const scrollRect = this.opts.scrollContainer.getBoundingClientRect();
+      if (!tableEl) {
+        this.tableToolbar.classList.remove('visible');
+        return;
+      }
+      const tableRect = tableEl.getBoundingClientRect();
+      // Hide toolbar cleanly if the table has scrolled out of the editor viewport
+      if (tableRect.bottom < scrollRect.top + 16 || tableRect.top > scrollRect.bottom - 16) {
+        this.tableToolbar.classList.remove('visible');
+        return;
+      }
+
       this.tableToolbar.classList.add('visible');
+      const barRect = this.tableToolbar.getBoundingClientRect();
+      const centerX = tableRect.left + tableRect.width / 2 - barRect.width / 2;
+      const left = Math.max(
+        scrollRect.left + 10,
+        Math.min(scrollRect.right - barRect.width - 10, centerX)
+      );
+      // Anchor cleanly ABOVE the table header (never overlapping header cells!), or below if table top is scrolled above viewport
+      let top = tableRect.top - barRect.height - 8;
+      if (top < scrollRect.top + 6) {
+        top = Math.min(scrollRect.bottom - barRect.height - 8, tableRect.bottom + 8);
+      }
+      this.tableToolbar.style.left = `${left}px`;
+      this.tableToolbar.style.top = `${top}px`;
     } catch {
       this.tableToolbar.classList.remove('visible');
     }
@@ -891,8 +970,14 @@ export class WysiwygEditor {
       ['math', 'sigma', t('fmt.inlineMath'), () => this.insertInlineMath()],
     ];
 
-    for (const [markKey, ic, title, fn] of items) {
+    items.forEach(([markKey, ic, title, fn], idx) => {
+      if (idx === 4 || idx === 6) {
+        const div = document.createElement('span');
+        div.className = 'bubble-divider';
+        bar.appendChild(div);
+      }
       const btn = document.createElement('button');
+      btn.type = 'button';
       btn.className = 'bubble-btn';
       btn.dataset.mark = markKey;
       btn.innerHTML = svgIcon(ic, 14);
@@ -902,11 +987,15 @@ export class WysiwygEditor {
         fn();
       };
       bar.appendChild(btn);
-    }
+    });
     return bar;
   }
 
   private updateBubbleMenu() {
+    if (this.suppressBubble) {
+      this.hideBubbleMenu();
+      return;
+    }
     const { from, to, empty } = this.view.state.selection;
     if (empty || to - from < 1 || isInTable(this.view.state)) {
       this.hideBubbleMenu();
@@ -1038,18 +1127,18 @@ export class WysiwygEditor {
   // ============================================================================
   private getAllSlashCommands(): SlashCommandItem[] {
     return [
-      { id: 'h1', icon: 'heading1', labelKey: 'slash.h1', keywords: 'h1 heading 标题 1', run: () => this.setHeading(1) },
-      { id: 'h2', icon: 'heading2', labelKey: 'slash.h2', keywords: 'h2 heading 标题 2', run: () => this.setHeading(2) },
-      { id: 'h3', icon: 'heading3', labelKey: 'slash.h3', keywords: 'h3 heading 标题 3', run: () => this.setHeading(3) },
-      { id: 'table', icon: 'table', labelKey: 'slash.table', keywords: 'table 表格', run: () => this.insertTable(3, 3) },
-      { id: 'code', icon: 'code2', labelKey: 'slash.code', keywords: 'code fence 代码块', run: () => this.insertCodeFence('rust') },
-      { id: 'math', icon: 'sigma', labelKey: 'slash.math', keywords: 'math latex 公式', run: () => this.insertMathBlock() },
-      { id: 'mermaid', icon: 'gitBranch', labelKey: 'slash.mermaid', keywords: 'mermaid diagram 图表 流程图', run: () => this.insertMermaidBlock() },
-      { id: 'callout', icon: 'lightbulb', labelKey: 'slash.callout', keywords: 'callout alert tip note 提示', run: () => this.insertCallout('tip') },
-      { id: 'quote', icon: 'quote', labelKey: 'slash.quote', keywords: 'quote blockquote 引用', run: () => this.toggleBlockquote() },
-      { id: 'task', icon: 'checkSquare', labelKey: 'slash.task', keywords: 'task todo checkbox 任务', run: () => this.insertTaskList() },
-      { id: 'toc', icon: 'listTree', labelKey: 'slash.toc', keywords: 'toc contents 目录', run: () => this.insertToc() },
-      { id: 'hr', icon: 'minus', labelKey: 'slash.hr', keywords: 'hr divider line 分割线', run: () => this.insertHorizontalRule() },
+      { id: 'h1', icon: 'heading1', labelKey: 'slash.h1', hint: '#', keywords: 'h1 heading 标题 1', run: () => this.setHeading(1) },
+      { id: 'h2', icon: 'heading2', labelKey: 'slash.h2', hint: '##', keywords: 'h2 heading 标题 2', run: () => this.setHeading(2) },
+      { id: 'h3', icon: 'heading3', labelKey: 'slash.h3', hint: '###', keywords: 'h3 heading 标题 3', run: () => this.setHeading(3) },
+      { id: 'table', icon: 'table', labelKey: 'slash.table', hint: '| |', keywords: 'table 表格', run: () => this.insertTable(3, 3) },
+      { id: 'code', icon: 'code2', labelKey: 'slash.code', hint: '```', keywords: 'code fence 代码块', run: () => this.insertCodeFence('rust') },
+      { id: 'math', icon: 'sigma', labelKey: 'slash.math', hint: '$$', keywords: 'math latex 公式', run: () => this.insertMathBlock() },
+      { id: 'mermaid', icon: 'gitBranch', labelKey: 'slash.mermaid', hint: 'graph', keywords: 'mermaid diagram 图表 流程图', run: () => this.insertMermaidBlock() },
+      { id: 'callout', icon: 'lightbulb', labelKey: 'slash.callout', hint: '[!TIP]', keywords: 'callout alert tip note 提示', run: () => this.insertCallout('tip') },
+      { id: 'quote', icon: 'quote', labelKey: 'slash.quote', hint: '>', keywords: 'quote blockquote 引用', run: () => this.toggleBlockquote() },
+      { id: 'task', icon: 'checkSquare', labelKey: 'slash.task', hint: '- [ ]', keywords: 'task todo checkbox 任务', run: () => this.insertTaskList() },
+      { id: 'toc', icon: 'listTree', labelKey: 'slash.toc', hint: '[TOC]', keywords: 'toc contents 目录', run: () => this.insertToc() },
+      { id: 'hr', icon: 'minus', labelKey: 'slash.hr', hint: '---', keywords: 'hr divider line 分割线', run: () => this.insertHorizontalRule() },
     ];
   }
 
@@ -1096,12 +1185,15 @@ export class WysiwygEditor {
     this.slashItems.forEach((item, idx) => {
       const row = document.createElement('div');
       row.className = `slash-option${idx === this.slashActiveIdx ? ' active' : ''}`;
-      row.innerHTML = `<span class="slash-option-icon">${svgIcon(item.icon, 14)}</span><span>${t(item.labelKey)}</span>`;
+      row.innerHTML = `<span class="slash-option-icon">${svgIcon(item.icon, 14)}</span><span class="slash-option-label">${t(item.labelKey)}</span><span class="slash-option-hint">${item.hint}</span>`;
       row.onmousedown = (e) => {
         e.preventDefault();
         this.executeSlashCommand(item);
       };
       this.slashPopup.appendChild(row);
+      if (idx === this.slashActiveIdx) {
+        row.scrollIntoView({ block: 'nearest' });
+      }
     });
   }
 
