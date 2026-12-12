@@ -1,4 +1,4 @@
-import { t } from '../i18n';
+import { setLang, t } from '../i18n';
 import { bridge, type AppSettings, type ImageInsertAction, type ThemeInfo } from '../bridge';
 import { openModal, showToast } from './dialogs';
 
@@ -23,16 +23,27 @@ export function showPreferencesModal(
 
   layout.append(nav, content);
 
-  const tabs: Array<[PrefTab, string]> = [
-    ['general', t('pref.tab.general')],
-    ['editor', t('pref.tab.editor')],
-    ['image', t('pref.tab.image')],
-    ['markdown', t('pref.tab.markdown')],
-    ['appearance', t('pref.tab.appearance')],
-    ['export', t('pref.tab.export')],
-  ];
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'primary-btn';
+  closeBtn.textContent = t('pref.close');
+
+  const close = openModal(t('pref.title'), layout, [closeBtn], 'prefs-modal');
+  const modalCard = layout.closest('.modal-card');
+  const modalTitleEl = modalCard?.querySelector('.modal-header span') as HTMLElement | null;
+
+  layout.parentElement!.style.padding = '0';
+  layout.parentElement!.style.display = 'flex';
+  layout.parentElement!.style.overflow = 'hidden';
 
   const renderNav = () => {
+    const tabs: Array<[PrefTab, string]> = [
+      ['general', t('pref.tab.general')],
+      ['editor', t('pref.tab.editor')],
+      ['image', t('pref.tab.image')],
+      ['markdown', t('pref.tab.markdown')],
+      ['appearance', t('pref.tab.appearance')],
+      ['export', t('pref.tab.export')],
+    ];
     nav.innerHTML = '';
     tabs.forEach(([id, label]) => {
       const b = document.createElement('button');
@@ -45,6 +56,13 @@ export function showPreferencesModal(
       };
       nav.appendChild(b);
     });
+  };
+
+  const refreshModalLanguage = () => {
+    if (modalTitleEl) modalTitleEl.textContent = t('pref.title');
+    closeBtn.textContent = t('pref.close');
+    renderNav();
+    renderTab();
   };
 
   const addToggle = (parent: HTMLElement, label: string, checked: boolean, onChange: (v: boolean) => void) => {
@@ -142,21 +160,25 @@ export function showPreferencesModal(
     group.className = 'pref-group';
 
     if (activeTab === 'general') {
-      group.innerHTML = '<h4>General</h4>';
+      group.innerHTML = `<h4>${t('pref.sec.general')}</h4>`;
       addSelect(
         group,
-        'Language / 语言',
+        t('pref.language'),
         draft.language,
         [
           ['zh-CN', '简体中文'],
           ['en', 'English'],
         ],
-        (v) => (draft.language = v)
+        (v) => {
+          draft.language = v;
+          setLang(v);
+          refreshModalLanguage();
+        }
       );
-      addToggle(group, 'Auto Save (自动保存)', draft.auto_save, (v) => (draft.auto_save = v));
+      addToggle(group, t('pref.autoSave'), draft.auto_save, (v) => (draft.auto_save = v));
       addNumber(
         group,
-        'Auto Save Interval (seconds)',
+        t('pref.autoSaveInterval'),
         draft.auto_save_interval_secs,
         5,
         300,
@@ -165,7 +187,7 @@ export function showPreferencesModal(
       );
       addSelect(
         group,
-        'Default Line Ending',
+        t('pref.defaultEol'),
         draft.default_line_ending,
         [
           ['lf', 'LF (\\n)'],
@@ -174,69 +196,69 @@ export function showPreferencesModal(
         (v) => (draft.default_line_ending = v as 'lf' | 'crlf')
       );
     } else if (activeTab === 'editor') {
-      group.innerHTML = '<h4>Editor Behavior</h4>';
-      addNumber(group, 'Indent Size (spaces)', draft.indent_size, 2, 8, 2, (v) => (draft.indent_size = v));
-      addToggle(group, 'Smart Punctuation (— – …)', draft.smart_punctuation, (v) => (draft.smart_punctuation = v));
-      addToggle(group, 'Auto Pair Brackets & Quotes', draft.auto_pair_brackets, (v) => (draft.auto_pair_brackets = v));
-      addToggle(group, 'Show Line Numbers in Code Fences', draft.show_line_numbers_in_code, (v) => (draft.show_line_numbers_in_code = v));
-      addToggle(group, 'Focus Mode (F8)', draft.focus_mode, (v) => (draft.focus_mode = v));
-      addToggle(group, 'Typewriter Mode (F9)', draft.typewriter_mode, (v) => (draft.typewriter_mode = v));
+      group.innerHTML = `<h4>${t('pref.sec.editor')}</h4>`;
+      addNumber(group, t('pref.indentSize'), draft.indent_size, 2, 8, 2, (v) => (draft.indent_size = v));
+      addToggle(group, t('pref.smartPunctuation'), draft.smart_punctuation, (v) => (draft.smart_punctuation = v));
+      addToggle(group, t('pref.autoPairBrackets'), draft.auto_pair_brackets, (v) => (draft.auto_pair_brackets = v));
+      addToggle(group, t('pref.showLineNumbers'), draft.show_line_numbers_in_code, (v) => (draft.show_line_numbers_in_code = v));
+      addToggle(group, t('pref.focusMode'), draft.focus_mode, (v) => (draft.focus_mode = v));
+      addToggle(group, t('pref.typewriterMode'), draft.typewriter_mode, (v) => (draft.typewriter_mode = v));
     } else if (activeTab === 'image') {
-      group.innerHTML = '<h4>When Inserting or Pasting Images</h4>';
+      group.innerHTML = `<h4>${t('pref.sec.image')}</h4>`;
       addSelect(
         group,
-        'Image Action',
+        t('pref.imageAction'),
         draft.image_action,
         [
-          ['copy_to_filename_assets', 'Copy to ./${filename}.assets'],
-          ['copy_to_assets_folder', 'Copy to ./assets'],
-          ['copy_to_custom_folder', 'Copy to Custom Folder'],
-          ['keep_original', 'No special action (keep original)'],
+          ['copy_to_filename_assets', t('pref.imageAction.filenameAssets')],
+          ['copy_to_assets_folder', t('pref.imageAction.assets')],
+          ['copy_to_custom_folder', t('pref.imageAction.custom')],
+          ['keep_original', t('pref.imageAction.keep')],
         ],
         (v) => (draft.image_action = v as ImageInsertAction)
       );
       addText(
         group,
-        'Custom Image Folder',
+        t('pref.imageCustomFolder'),
         draft.image_custom_folder,
-        './assets or ./${filename}.assets',
+        t('pref.imageCustomPlaceholder'),
         (v) => (draft.image_custom_folder = v)
       );
-      addToggle(group, 'Prefer Relative Path if Possible', draft.image_prefer_relative, (v) => (draft.image_prefer_relative = v));
-      addToggle(group, 'Apply Above Rules to Local Images', draft.image_apply_to_local, (v) => (draft.image_apply_to_local = v));
+      addToggle(group, t('pref.imagePreferRelative'), draft.image_prefer_relative, (v) => (draft.image_prefer_relative = v));
+      addToggle(group, t('pref.imageApplyLocal'), draft.image_apply_to_local, (v) => (draft.image_apply_to_local = v));
     } else if (activeTab === 'markdown') {
-      group.innerHTML = '<h4>Markdown Extended Syntax</h4>';
-      addToggle(group, 'Inline Math ($...$)', draft.enable_inline_math, (v) => (draft.enable_inline_math = v));
-      addToggle(group, 'Subscript (~sub~)', draft.enable_subscript, (v) => (draft.enable_subscript = v));
-      addToggle(group, 'Superscript (^sup^)', draft.enable_superscript, (v) => (draft.enable_superscript = v));
-      addToggle(group, 'Highlight (==mark==)', draft.enable_highlight, (v) => (draft.enable_highlight = v));
-      addToggle(group, 'Diagrams (Mermaid)', draft.enable_diagrams, (v) => (draft.enable_diagrams = v));
-      addToggle(group, 'Emoji Shortcodes (:rocket:)', draft.enable_emoji, (v) => (draft.enable_emoji = v));
-      addToggle(group, 'Auto Number Headings (1.1, 1.2)', draft.heading_auto_number, (v) => (draft.heading_auto_number = v));
+      group.innerHTML = `<h4>${t('pref.sec.markdown')}</h4>`;
+      addToggle(group, t('pref.enableInlineMath'), draft.enable_inline_math, (v) => (draft.enable_inline_math = v));
+      addToggle(group, t('pref.enableSubscript'), draft.enable_subscript, (v) => (draft.enable_subscript = v));
+      addToggle(group, t('pref.enableSuperscript'), draft.enable_superscript, (v) => (draft.enable_superscript = v));
+      addToggle(group, t('pref.enableHighlight'), draft.enable_highlight, (v) => (draft.enable_highlight = v));
+      addToggle(group, t('pref.enableDiagrams'), draft.enable_diagrams, (v) => (draft.enable_diagrams = v));
+      addToggle(group, t('pref.enableEmoji'), draft.enable_emoji, (v) => (draft.enable_emoji = v));
+      addToggle(group, t('pref.headingAutoNumber'), draft.heading_auto_number, (v) => (draft.heading_auto_number = v));
     } else if (activeTab === 'appearance') {
-      group.innerHTML = '<h4>Theme & Typography</h4>';
+      group.innerHTML = `<h4>${t('pref.sec.appearance')}</h4>`;
       addSelect(
         group,
-        'Theme',
+        t('pref.theme'),
         draft.theme,
         themes.map((th) => [th.id, th.name]),
         (v) => (draft.theme = v)
       );
-      addNumber(group, 'Font Size (px)', draft.font_size, 12, 28, 1, (v) => (draft.font_size = v));
-      addNumber(group, 'Line Height', draft.line_height, 1.2, 2.4, 0.1, (v) => (draft.line_height = v));
-      addNumber(group, 'Writing Max Width (px)', draft.max_width, 600, 1400, 20, (v) => (draft.max_width = v));
-      addText(group, 'Body Font Family', draft.font_family, 'Theme default', (v) => (draft.font_family = v));
-      addText(group, 'Code Font Family', draft.code_font_family, 'JetBrains Mono, Consolas', (v) => (draft.code_font_family = v));
-      addToggle(group, 'Show Status Bar', draft.show_status_bar, (v) => (draft.show_status_bar = v));
+      addNumber(group, t('pref.fontSize'), draft.font_size, 12, 28, 1, (v) => (draft.font_size = v));
+      addNumber(group, t('pref.lineHeight'), draft.line_height, 1.2, 2.4, 0.1, (v) => (draft.line_height = v));
+      addNumber(group, t('pref.maxWidth'), draft.max_width, 600, 1400, 20, (v) => (draft.max_width = v));
+      addText(group, t('pref.bodyFont'), draft.font_family, t('pref.bodyFontPlaceholder'), (v) => (draft.font_family = v));
+      addText(group, t('pref.codeFont'), draft.code_font_family, 'JetBrains Mono, Consolas', (v) => (draft.code_font_family = v));
+      addToggle(group, t('pref.showStatusBar'), draft.show_status_bar, (v) => (draft.show_status_bar = v));
       addSelect(
         group,
-        'Word Count Display Unit',
+        t('pref.wordCountUnit'),
         draft.word_count_unit,
         [
-          ['words', 'Words (CJK + Latin)'],
-          ['chars', 'Characters'],
-          ['lines', 'Lines'],
-          ['reading_time', 'Reading Time'],
+          ['words', t('pref.wc.words')],
+          ['chars', t('pref.wc.chars')],
+          ['lines', t('pref.wc.lines')],
+          ['reading_time', t('pref.wc.readingTime')],
         ],
         (v) => (draft.word_count_unit = v as AppSettings['word_count_unit'])
       );
@@ -250,21 +272,21 @@ export function showPreferencesModal(
       themeBtnRow.appendChild(openBtn);
       group.appendChild(themeBtnRow);
     } else if (activeTab === 'export') {
-      group.innerHTML = '<h4>Export & Pandoc Integration</h4>';
+      group.innerHTML = `<h4>${t('pref.sec.export')}</h4>`;
       const info = document.createElement('p');
       info.style.fontSize = '12.5px';
       info.style.color = 'var(--muted-color)';
-      info.textContent =
-        'HTML, PDF (Print), Word (.docx), EPUB 3 (.epub), LaTeX (.tex), RTF, RST, MediaWiki, Plain Text, and AST JSON are natively built-in using pure Rust — no Pandoc required. Optionally configure Pandoc below for extra formats (ODT/OPML):';
+      info.style.lineHeight = '1.6';
+      info.textContent = t('pref.exportDesc');
       group.appendChild(info);
-      addText(group, 'Pandoc Executable Path', draft.pandoc_path, 'pandoc (auto-detect)', (v) => (draft.pandoc_path = v));
+      addText(group, t('pref.pandocPath'), draft.pandoc_path, t('pref.pandocPlaceholder'), (v) => (draft.pandoc_path = v));
 
       const detectBtn = document.createElement('button');
       detectBtn.className = 'secondary-btn';
-      detectBtn.textContent = 'Detect Pandoc';
+      detectBtn.textContent = t('pref.detectPandoc');
       detectBtn.onclick = async () => {
         const found = await bridge.detectPandoc(draft.pandoc_path);
-        showToast(found ? `Pandoc found: ${found}` : 'Pandoc not found on PATH');
+        showToast(found ? t('pref.pandocFound', { path: found }) : t('pref.pandocNotFound'));
       };
       group.appendChild(detectBtn);
     }
@@ -274,16 +296,6 @@ export function showPreferencesModal(
 
   renderNav();
   renderTab();
-
-  const closeBtn = document.createElement('button');
-  closeBtn.className = 'primary-btn';
-  closeBtn.textContent = t('pref.close');
-
-  const close = openModal(t('pref.title'), layout, [closeBtn], 'prefs-modal');
-  // Remove default body padding so prefs-layout fills cleanly
-  layout.parentElement!.style.padding = '0';
-  layout.parentElement!.style.display = 'flex';
-  layout.parentElement!.style.overflow = 'hidden';
 
   closeBtn.onclick = () => {
     showToast(t('pref.saved'));

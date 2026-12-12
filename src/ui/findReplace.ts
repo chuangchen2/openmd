@@ -14,6 +14,14 @@ export class FindReplaceBar {
   private replaceInput: HTMLInputElement;
   private replaceRow: HTMLElement;
   private countEl: HTMLElement;
+  private btnCase: HTMLButtonElement;
+  private btnWord: HTMLButtonElement;
+  private btnRegex: HTMLButtonElement;
+  private prevBtn: HTMLButtonElement;
+  private nextBtn: HTMLButtonElement;
+  private closeBtn: HTMLButtonElement;
+  private repBtn: HTMLButtonElement;
+  private repAllBtn: HTMLButtonElement;
   private caseSensitive = false;
   private wholeWord = false;
   private useRegex = false;
@@ -31,15 +39,15 @@ export class FindReplaceBar {
     this.findInput.className = 'find-input';
     this.findInput.placeholder = t('find.placeholder');
 
-    const btnCase = this.makeFlag('Aa', t('find.case'), (active) => {
+    this.btnCase = this.makeFlag('Aa', t('find.case'), (active) => {
       this.caseSensitive = active;
       this.triggerQuery();
     });
-    const btnWord = this.makeFlag('W', t('find.word'), (active) => {
+    this.btnWord = this.makeFlag('W', t('find.word'), (active) => {
       this.wholeWord = active;
       this.triggerQuery();
     });
-    const btnRegex = this.makeFlag('.*', t('find.regex'), (active) => {
+    this.btnRegex = this.makeFlag('.*', t('find.regex'), (active) => {
       this.useRegex = active;
       this.triggerQuery();
     });
@@ -48,22 +56,34 @@ export class FindReplaceBar {
     this.countEl.className = 'find-count';
     this.countEl.textContent = '0/0';
 
-    const prevBtn = document.createElement('button');
-    prevBtn.className = 'icon-btn';
-    prevBtn.textContent = '▲';
-    prevBtn.onclick = () => this.updateCount(this.cb.onNext(-1));
+    this.prevBtn = document.createElement('button');
+    this.prevBtn.className = 'icon-btn find-icon-btn';
+    this.prevBtn.textContent = '▲';
+    this.prevBtn.title = t('find.prev');
+    this.prevBtn.onclick = () => this.updateCount(this.cb.onNext(-1));
 
-    const nextBtn = document.createElement('button');
-    nextBtn.className = 'icon-btn';
-    nextBtn.textContent = '▼';
-    nextBtn.onclick = () => this.updateCount(this.cb.onNext(1));
+    this.nextBtn = document.createElement('button');
+    this.nextBtn.className = 'icon-btn find-icon-btn';
+    this.nextBtn.textContent = '▼';
+    this.nextBtn.title = t('find.next');
+    this.nextBtn.onclick = () => this.updateCount(this.cb.onNext(1));
 
-    const closeBtn = document.createElement('button');
-    closeBtn.className = 'icon-btn';
-    closeBtn.textContent = '✕';
-    closeBtn.onclick = () => this.hide();
+    this.closeBtn = document.createElement('button');
+    this.closeBtn.className = 'icon-btn find-icon-btn find-close-btn';
+    this.closeBtn.textContent = '✕';
+    this.closeBtn.title = t('find.close');
+    this.closeBtn.onclick = () => this.hide();
 
-    row1.append(this.findInput, btnCase, btnWord, btnRegex, this.countEl, prevBtn, nextBtn, closeBtn);
+    row1.append(
+      this.findInput,
+      this.btnCase,
+      this.btnWord,
+      this.btnRegex,
+      this.countEl,
+      this.prevBtn,
+      this.nextBtn,
+      this.closeBtn
+    );
 
     this.replaceRow = document.createElement('div');
     this.replaceRow.className = 'find-row';
@@ -72,24 +92,20 @@ export class FindReplaceBar {
     this.replaceInput.className = 'find-input';
     this.replaceInput.placeholder = t('replace.placeholder');
 
-    const repBtn = document.createElement('button');
-    repBtn.className = 'secondary-btn';
-    repBtn.style.padding = '4px 9px';
-    repBtn.style.fontSize = '12px';
-    repBtn.textContent = t('find.replace');
-    repBtn.onclick = () => this.updateCount(this.cb.onReplace(this.replaceInput.value));
+    this.repBtn = document.createElement('button');
+    this.repBtn.className = 'secondary-btn find-action-btn';
+    this.repBtn.textContent = t('find.replace');
+    this.repBtn.onclick = () => this.updateCount(this.cb.onReplace(this.replaceInput.value));
 
-    const repAllBtn = document.createElement('button');
-    repAllBtn.className = 'secondary-btn';
-    repAllBtn.style.padding = '4px 9px';
-    repAllBtn.style.fontSize = '12px';
-    repAllBtn.textContent = t('find.replaceAll');
-    repAllBtn.onclick = () => {
+    this.repAllBtn = document.createElement('button');
+    this.repAllBtn.className = 'secondary-btn find-action-btn';
+    this.repAllBtn.textContent = t('find.replaceAll');
+    this.repAllBtn.onclick = () => {
       this.cb.onReplaceAll(this.replaceInput.value);
       this.triggerQuery();
     };
 
-    this.replaceRow.append(this.replaceInput, repBtn, repAllBtn);
+    this.replaceRow.append(this.replaceInput, this.repBtn, this.repAllBtn);
     this.el.append(row1, this.replaceRow);
 
     this.findInput.addEventListener('input', () => this.triggerQuery());
@@ -106,9 +122,22 @@ export class FindReplaceBar {
     });
   }
 
+  public refreshLabels() {
+    this.findInput.placeholder = t('find.placeholder');
+    this.replaceInput.placeholder = t('replace.placeholder');
+    this.btnCase.title = t('find.case');
+    this.btnWord.title = t('find.word');
+    this.btnRegex.title = t('find.regex');
+    this.prevBtn.title = t('find.prev');
+    this.nextBtn.title = t('find.next');
+    this.closeBtn.title = t('find.close');
+    this.repBtn.textContent = t('find.replace');
+    this.repAllBtn.textContent = t('find.replaceAll');
+  }
+
   private makeFlag(label: string, title: string, onToggle: (active: boolean) => void) {
     const btn = document.createElement('button');
-    btn.className = 'flag-btn';
+    btn.className = 'flag-btn find-flag-btn';
     btn.textContent = label;
     btn.title = title;
     btn.onclick = () => {

@@ -90,8 +90,8 @@ export class TopMenuBar {
     };
 
     right.append(
-      makeQuick('Focus', `${t('view.focusMode')} (F8)`, s.focus_mode, this.ctx.actions.toggleFocusMode),
-      makeQuick('Typewriter', `${t('view.typewriterMode')} (F9)`, s.typewriter_mode, this.ctx.actions.toggleTypewriterMode),
+      makeQuick(t('topbar.focus'), `${t('view.focusMode')} (F8)`, s.focus_mode, this.ctx.actions.toggleFocusMode),
+      makeQuick(t('topbar.typewriter'), `${t('view.typewriterMode')} (F9)`, s.typewriter_mode, this.ctx.actions.toggleTypewriterMode),
       makeQuick('</>', `${t('view.sourceMode')} (Ctrl+/)`, s.source_mode, this.ctx.actions.toggleSourceMode),
       makeQuick('⚙', `${t('file.preferences')} (Ctrl+,)`, false, this.ctx.actions.openPreferences)
     );

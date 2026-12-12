@@ -68,11 +68,11 @@ export function showInsertTableDialog(onConfirm: (rows: number, cols: number) =>
   const body = document.createElement('div');
   body.innerHTML = `
     <div class="form-field">
-      <label>Rows (including header)</label>
+      <label>${t('dialog.tableRows')}</label>
       <input id="tbl-rows" type="number" min="2" max="40" value="3" />
     </div>
     <div class="form-field">
-      <label>Columns</label>
+      <label>${t('dialog.tableCols')}</label>
       <input id="tbl-cols" type="number" min="1" max="15" value="3" />
     </div>
   `;
@@ -99,12 +99,12 @@ export function showInsertLinkDialog(initialText: string, onConfirm: (href: stri
   const body = document.createElement('div');
   body.innerHTML = `
     <div class="form-field">
-      <label>Link Text</label>
-      <input id="lnk-text" type="text" placeholder="Display text" />
+      <label>${t('dialog.linkText')}</label>
+      <input id="lnk-text" type="text" placeholder="${t('dialog.linkTextPlaceholder')}" />
     </div>
     <div class="form-field">
-      <label>URL / Anchor</label>
-      <input id="lnk-href" type="text" placeholder="https://example.com or #heading" />
+      <label>${t('dialog.linkUrl')}</label>
+      <input id="lnk-href" type="text" placeholder="${t('dialog.linkUrlPlaceholder')}" />
     </div>
   `;
   (body.querySelector('#lnk-text') as HTMLInputElement).value = initialText;
@@ -143,15 +143,15 @@ export function showInsertImageDialog(
   const body = document.createElement('div');
   body.innerHTML = `
     <div class="form-field">
-      <label>Image Path or URL</label>
+      <label>${t('dialog.imagePath')}</label>
       <div style="display:flex;gap:6px">
-        <input id="img-src" type="text" placeholder="https://... or ./assets/pic.png" style="flex:1" />
-        <button id="img-browse" class="secondary-btn" type="button">Browse...</button>
+        <input id="img-src" type="text" placeholder="${t('dialog.imagePathPlaceholder')}" style="flex:1" />
+        <button id="img-browse" class="secondary-btn" type="button">${t('dialog.imageBrowse')}</button>
       </div>
     </div>
     <div class="form-field">
-      <label>Alt / Caption</label>
-      <input id="img-alt" type="text" placeholder="Image description" />
+      <label>${t('dialog.imageAlt')}</label>
+      <input id="img-alt" type="text" placeholder="${t('dialog.imageAltPlaceholder')}" />
     </div>
   `;
 
@@ -248,7 +248,7 @@ export function showAboutDialog() {
   body.innerHTML = `
     <div style="text-align:center;padding:10px 0 14px">
       <div style="font-size:34px;font-weight:800;letter-spacing:-0.02em;color:var(--accent-color)">OpenMD</div>
-      <div style="font-size:13px;color:var(--muted-color)">v1.0.0 — Rust + Tauri v2 + ProseMirror + CodeMirror 6</div>
+      <div style="font-size:13px;color:var(--muted-color)">v1.1.0 — Rust + Tauri v2 + ProseMirror + CodeMirror 6</div>
     </div>
     <p style="font-size:13.5px;margin:0 0 10px">
       A high-performance Rust Markdown editor (Typora-compatible) featuring seamless live-preview WYSIWYG editing,

@@ -69,7 +69,7 @@ export class StatusBar {
     right.className = 'status-group';
 
     const zoomBtn = this.makeBtn(`${Math.round(settings.zoom_level * 100)}%`, t('view.zoomReset'), false, this.cb.onZoomReset);
-    const eolBtn = this.makeBtn(lineEnding.toUpperCase(), 'Toggle LF / CRLF', false, this.cb.onToggleLineEnding);
+    const eolBtn = this.makeBtn(lineEnding.toUpperCase(), t('status.toggleEol'), false, this.cb.onToggleLineEnding);
 
     let wcText = `${stats.words} ${t('status.words')}`;
     if (settings.word_count_unit === 'chars') {
@@ -80,7 +80,7 @@ export class StatusBar {
       wcText = `${stats.reading_time_minutes}m ${stats.reading_time_seconds}s`;
     }
 
-    const wcBtn = this.makeBtn(wcText, 'Document Statistics', false, () => {
+    const wcBtn = this.makeBtn(wcText, t('status.statsTitle'), false, () => {
       this.renderPopover();
       this.popover.classList.toggle('visible');
     });
@@ -103,13 +103,13 @@ export class StatusBar {
 
     this.popover.innerHTML = `
       <div class="stats-row"><span>${t('status.words')}</span><span class="stats-val">${s.words}</span></div>
-      <div class="stats-row"><span>CJK / Latin</span><span class="stats-val">${s.cjk_chars} / ${s.non_cjk_words}</span></div>
+      <div class="stats-row"><span>${t('status.cjkLatin')}</span><span class="stats-val">${s.cjk_chars} / ${s.non_cjk_words}</span></div>
       <div class="stats-row"><span>${t('status.chars')}</span><span class="stats-val">${s.chars_with_spaces}</span></div>
-      <div class="stats-row"><span>No Spaces</span><span class="stats-val">${s.chars_without_spaces}</span></div>
+      <div class="stats-row"><span>${t('status.charsNoSpaces')}</span><span class="stats-val">${s.chars_without_spaces}</span></div>
       <div class="stats-row"><span>${t('status.lines')}</span><span class="stats-val">${s.lines}</span></div>
       <div class="stats-row"><span>${t('status.paragraphs')}</span><span class="stats-val">${s.paragraphs}</span></div>
       <div class="stats-row"><span>${t('status.readTime')}</span><span class="stats-val">${rt}</span></div>
-      <div class="stats-row"><span>Headings / Code / Tables</span><span class="stats-val">${s.headings_count} / ${s.code_blocks_count} / ${s.tables_count}</span></div>
+      <div class="stats-row"><span>${t('status.structure')}</span><span class="stats-val">${s.headings_count} / ${s.code_blocks_count} / ${s.tables_count}</span></div>
     `;
   }
 

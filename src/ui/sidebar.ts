@@ -21,6 +21,11 @@ export interface SidebarCallbacks {
   getCurrentFilePath: () => string | null;
 }
 
+interface PendingCreate {
+  dirPath: string;
+  kind: 'file' | 'folder';
+}
+
 export class SidebarPanel {
   public el: HTMLElement;
   public resizer: HTMLElement;
@@ -30,6 +35,8 @@ export class SidebarPanel {
   private workspaceRoot: string | null = null;
   private fileTree: FileNode | null = null;
   private expandedDirs = new Set<string>();
+  private pendingCreate: PendingCreate | null = null;
+  private untitledSeqByDir = new Map<string, number>();
   private articles: ArticleSummary[] = [];
   private searchResults: SearchFileResult[] = [];
   private searchQuery = '';
@@ -112,6 +119,7 @@ export class SidebarPanel {
 
   public async setWorkspace(root: string | null) {
     this.workspaceRoot = root;
+    this.pendingCreate = null;
     if (root) {
       this.expandedDirs.add(root);
       await this.refreshWorkspace();
@@ -199,6 +207,125 @@ export class SidebarPanel {
     });
   }
 
+  private findDirNode(node: FileNode | null, targetPath: string): FileNode | null {
+    if (!node) return null;
+    if (node.path === targetPath) return node;
+    for (const child of node.children) {
+      if (child.is_dir) {
+        const found = this.findDirNode(child, targetPath);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+
+  private computeNextUntitled(dirPath: string, kind: 'file' | 'folder'): { seq: number; name: string } {
+    const dirNode = this.findDirNode(this.fileTree, dirPath);
+    let maxExisting = 0;
+    if (dirNode) {
+      for (const child of dirNode.children) {
+        const m = child.name.match(/^Untitled-(\d+)(\.[^.]+)?$/i);
+        if (m) {
+          const n = parseInt(m[1], 10);
+          if (n > maxExisting) maxExisting = n;
+        }
+      }
+    }
+    const key = `${dirPath}::${kind}`;
+    const prevSeq = this.untitledSeqByDir.get(key) || 0;
+    const nextSeq = Math.max(maxExisting, prevSeq) + 1;
+    const name = kind === 'file' ? `Untitled-${nextSeq}.md` : `Untitled-${nextSeq}`;
+    return { seq: nextSeq, name };
+  }
+
+  private startInlineCreate(dirPath: string, kind: 'file' | 'folder') {
+    this.expandedDirs.add(dirPath);
+    this.pendingCreate = { dirPath, kind };
+    this.renderContent();
+  }
+
+  private renderInlineCreateRow(dirPath: string, kind: 'file' | 'folder', depth: number, container: HTMLElement) {
+    const row = document.createElement('div');
+    row.className = 'tree-row tree-inline-create-row';
+    row.style.paddingLeft = `${8 + depth * 14}px`;
+
+    const icon = document.createElement('span');
+    icon.className = 'tree-chevron';
+    icon.textContent = kind === 'folder' ? '📁' : '📄';
+
+    const { seq, name: defaultName } = this.computeNextUntitled(dirPath, kind);
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'tree-inline-input';
+    input.placeholder =
+      kind === 'file'
+        ? t('sidebar.newFilePlaceholder', { name: defaultName })
+        : t('sidebar.newFolderPlaceholder', { name: defaultName });
+
+    let handled = false;
+
+    const cancel = () => {
+      if (handled) return;
+      handled = true;
+      this.pendingCreate = null;
+      this.renderContent();
+    };
+
+    const commit = async () => {
+      if (handled) return;
+      handled = true;
+      const raw = input.value.trim();
+      let finalName: string;
+      if (!raw) {
+        finalName = defaultName;
+        this.untitledSeqByDir.set(`${dirPath}::${kind}`, seq);
+      } else if (kind === 'file') {
+        finalName = raw.includes('.') ? raw : `${raw}.md`;
+      } else {
+        finalName = raw;
+      }
+
+      this.pendingCreate = null;
+      try {
+        if (kind === 'file') {
+          const created = await bridge.createWorkspaceFile(dirPath, finalName);
+          await this.refreshWorkspace();
+          this.cb.onOpenFile(created);
+        } else {
+          const created = await bridge.createWorkspaceFolder(dirPath, finalName);
+          this.expandedDirs.add(created);
+          await this.refreshWorkspace();
+        }
+      } catch (err) {
+        showToast(String(err));
+        this.renderContent();
+      }
+    };
+
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commit();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        cancel();
+      }
+    });
+
+    input.addEventListener('blur', () => {
+      cancel();
+    });
+
+    row.append(icon, input);
+    container.appendChild(row);
+    requestAnimationFrame(() => {
+      input.focus();
+      input.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
   private renderFileTree() {
     if (!this.workspaceRoot || !this.fileTree) {
       const empty = document.createElement('div');
@@ -228,13 +355,13 @@ export class SidebarPanel {
     newFileBtn.className = 'icon-btn';
     newFileBtn.textContent = '+📄';
     newFileBtn.title = t('sidebar.newFile');
-    newFileBtn.onclick = () => this.promptCreateFile(this.workspaceRoot!);
+    newFileBtn.onclick = () => this.startInlineCreate(this.workspaceRoot!, 'file');
 
     const newDirBtn = document.createElement('button');
     newDirBtn.className = 'icon-btn';
     newDirBtn.textContent = '+📁';
     newDirBtn.title = t('sidebar.newFolder');
-    newDirBtn.onclick = () => this.promptCreateFolder(this.workspaceRoot!);
+    newDirBtn.onclick = () => this.startInlineCreate(this.workspaceRoot!, 'folder');
 
     const refreshBtn = document.createElement('button');
     refreshBtn.className = 'icon-btn';
@@ -247,6 +374,9 @@ export class SidebarPanel {
     this.contentEl.appendChild(toolbar);
 
     const treeWrap = document.createElement('div');
+    if (this.pendingCreate && this.pendingCreate.dirPath === this.workspaceRoot) {
+      this.renderInlineCreateRow(this.workspaceRoot, this.pendingCreate.kind, 0, treeWrap);
+    }
     this.fileTree.children.forEach((child) => this.renderTreeNode(child, 0, treeWrap));
     this.contentEl.appendChild(treeWrap);
   }
@@ -282,16 +412,16 @@ export class SidebarPanel {
       const items = [];
       if (node.is_dir) {
         items.push(
-          { label: t('sidebar.newFile'), action: () => this.promptCreateFile(node.path) },
-          { label: t('sidebar.newFolder'), action: () => this.promptCreateFolder(node.path) },
+          { label: t('sidebar.newFile'), action: () => this.startInlineCreate(node.path, 'file') },
+          { label: t('sidebar.newFolder'), action: () => this.startInlineCreate(node.path, 'folder') },
           { separator: true }
         );
       }
       items.push(
-        { label: 'Rename...', action: () => this.promptRename(node) },
-        { label: 'Reveal in Explorer', action: () => bridge.revealInExplorer(node.path) },
+        { label: t('sidebar.rename'), action: () => this.promptRename(node) },
+        { label: t('sidebar.revealInExplorer'), action: () => bridge.revealInExplorer(node.path) },
         { separator: true },
-        { label: 'Delete', action: () => this.promptDelete(node) }
+        { label: t('sidebar.delete'), action: () => this.promptDelete(node) }
       );
       showContextMenu(e.clientX, e.clientY, items);
     });
@@ -299,36 +429,15 @@ export class SidebarPanel {
     container.appendChild(row);
 
     if (node.is_dir && isExpanded) {
+      if (this.pendingCreate && this.pendingCreate.dirPath === node.path) {
+        this.renderInlineCreateRow(node.path, this.pendingCreate.kind, depth + 1, container);
+      }
       node.children.forEach((c) => this.renderTreeNode(c, depth + 1, container));
     }
   }
 
-  private async promptCreateFile(dir: string) {
-    const name = window.prompt('New Markdown file name:', 'untitled.md');
-    if (!name) return;
-    const finalName = name.includes('.') ? name : `${name}.md`;
-    try {
-      const created = await bridge.createWorkspaceFile(dir, finalName);
-      await this.refreshWorkspace();
-      this.cb.onOpenFile(created);
-    } catch (err) {
-      showToast(String(err));
-    }
-  }
-
-  private async promptCreateFolder(dir: string) {
-    const name = window.prompt('New folder name:', 'notes');
-    if (!name) return;
-    try {
-      await bridge.createWorkspaceFolder(dir, name);
-      await this.refreshWorkspace();
-    } catch (err) {
-      showToast(String(err));
-    }
-  }
-
   private async promptRename(node: FileNode) {
-    const next = window.prompt('Rename to:', node.name);
+    const next = window.prompt(t('sidebar.renamePrompt'), node.name);
     if (!next || next === node.name) return;
     try {
       await bridge.renameWorkspaceItem(node.path, next);
@@ -339,7 +448,7 @@ export class SidebarPanel {
   }
 
   private async promptDelete(node: FileNode) {
-    if (!window.confirm(`Delete "${node.name}" permanently?`)) return;
+    if (!window.confirm(t('sidebar.deleteConfirm', { name: node.name }))) return;
     try {
       await bridge.deleteWorkspaceItem(node.path);
       await this.refreshWorkspace();
@@ -417,10 +526,11 @@ export class SidebarPanel {
     const flags = document.createElement('div');
     flags.className = 'search-flags';
 
-    const makeFlag = (label: string, active: boolean, toggle: () => void) => {
+    const makeFlag = (label: string, title: string, active: boolean, toggle: () => void) => {
       const b = document.createElement('button');
       b.className = `flag-btn${active ? ' active' : ''}`;
       b.textContent = label;
+      b.title = title;
       b.onclick = () => {
         toggle();
         this.runWorkspaceSearch();
@@ -429,9 +539,9 @@ export class SidebarPanel {
     };
 
     flags.append(
-      makeFlag('Aa', this.searchCase, () => (this.searchCase = !this.searchCase)),
-      makeFlag('W', this.searchWord, () => (this.searchWord = !this.searchWord)),
-      makeFlag('.*', this.searchRegex, () => (this.searchRegex = !this.searchRegex))
+      makeFlag('Aa', t('find.case'), this.searchCase, () => (this.searchCase = !this.searchCase)),
+      makeFlag('W', t('find.word'), this.searchWord, () => (this.searchWord = !this.searchWord)),
+      makeFlag('.*', t('find.regex'), this.searchRegex, () => (this.searchRegex = !this.searchRegex))
     );
 
     const resultsBox = document.createElement('div');

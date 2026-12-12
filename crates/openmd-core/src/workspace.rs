@@ -130,9 +130,7 @@ fn scan_dir_recursive(
                     }
                     if let Ok(child) = scan_dir_recursive(&path, markdown_only, depth + 1, max_depth)
                     {
-                        if !markdown_only || !child.children.is_empty() || depth < 1 {
-                            children.push(child);
-                        }
+                        children.push(child);
                     }
                 } else {
                     if fname.starts_with('.') {

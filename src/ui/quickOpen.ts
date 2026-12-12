@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { bridge, isTauri, type QuickOpenEntry } from '../bridge';
 
 export function showQuickOpenModal(
@@ -14,8 +15,8 @@ export function showQuickOpenModal(
   const input = document.createElement('input');
   input.className = 'quick-open-input';
   input.placeholder = workspaceRoot
-    ? 'Type file name to Quick Open...'
-    : 'Open a folder first, or select from recent files...';
+    ? t('quickOpen.placeholder')
+    : t('quickOpen.noFolder');
 
   const list = document.createElement('div');
   list.className = 'quick-open-list';
@@ -35,7 +36,7 @@ export function showQuickOpenModal(
   const render = () => {
     list.innerHTML = '';
     if (entries.length === 0) {
-      list.innerHTML = '<div class="sidebar-empty">No matching Markdown files</div>';
+      list.innerHTML = `<div class="sidebar-empty">${t('quickOpen.empty')}</div>`;
       return;
     }
     entries.forEach((entry, idx) => {

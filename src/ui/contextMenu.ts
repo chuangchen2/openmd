@@ -84,13 +84,13 @@ export function buildEditorContextMenuItems(
   if (inTable) {
     items.push(
       { separator: true },
-      { label: 'Table: Insert Row Above', action: actions.tableAddRowBefore },
-      { label: 'Table: Insert Row Below', action: actions.tableAddRowAfter },
-      { label: 'Table: Delete Row', action: actions.tableDeleteRow },
-      { label: 'Table: Insert Column Left', action: actions.tableAddColBefore },
-      { label: 'Table: Insert Column Right', action: actions.tableAddColAfter },
-      { label: 'Table: Delete Column', action: actions.tableDeleteCol },
-      { label: 'Table: Delete Table', action: actions.tableDelete }
+      { label: t('table.addRowBefore'), action: actions.tableAddRowBefore },
+      { label: t('table.addRowAfter'), action: actions.tableAddRowAfter },
+      { label: t('table.deleteRow'), action: actions.tableDeleteRow },
+      { label: t('table.addColBefore'), action: actions.tableAddColBefore },
+      { label: t('table.addColAfter'), action: actions.tableAddColAfter },
+      { label: t('table.deleteCol'), action: actions.tableDeleteCol },
+      { label: t('table.deleteTable'), action: actions.tableDelete }
     );
   }
 

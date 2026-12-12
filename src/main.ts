@@ -214,18 +214,30 @@ class OpenMdApp {
     const editorPane = document.createElement('main');
     editorPane.className = 'editor-pane';
 
-    // Find & Replace Bar
+    // Find & Replace Bar (works in both WYSIWYG and Source Code Mode)
     this.findBar = new FindReplaceBar({
-      onQuery: (q, cs, ww, rx) => this.wysiwyg.setFindQuery(q, cs, ww, rx),
-      onNext: (delta) => this.wysiwyg.findNext(delta),
-      onReplace: (rep) => this.wysiwyg.replaceCurrent(rep),
+      onQuery: (q, cs, ww, rx) =>
+        this.settings.source_mode
+          ? this.sourceEditor.setFindQuery(q, cs, ww, rx)
+          : this.wysiwyg.setFindQuery(q, cs, ww, rx),
+      onNext: (delta) =>
+        this.settings.source_mode
+          ? this.sourceEditor.findNext(delta)
+          : this.wysiwyg.findNext(delta),
+      onReplace: (rep) =>
+        this.settings.source_mode
+          ? this.sourceEditor.replaceCurrent(rep)
+          : this.wysiwyg.replaceCurrent(rep),
       onReplaceAll: (rep) => {
-        const count = this.wysiwyg.replaceAll(rep);
+        const count = this.settings.source_mode
+          ? this.sourceEditor.replaceAll(rep)
+          : this.wysiwyg.replaceAll(rep);
         showToast(`Replaced ${count} occurrence(s)`);
         return count;
       },
       onClose: () => {
         this.wysiwyg.clearFind();
+        this.sourceEditor.clearFind();
         this.focusActiveEditor();
       },
     });
@@ -795,6 +807,7 @@ class OpenMdApp {
             setLang(next.language);
             this.menubar.render();
             this.sidebar.refreshLabels();
+            this.findBar.refreshLabels();
           }
           if (themeChanged) {
             await this.applyTheme(next.theme);

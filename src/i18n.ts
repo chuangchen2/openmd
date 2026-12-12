@@ -11,6 +11,10 @@ const DICT: Record<Lang, Record<string, string>> = {
     'menu.themes': '主题',
     'menu.help': '帮助',
 
+    // Topbar Quick Actions
+    'topbar.focus': '专注',
+    'topbar.typewriter': '打字机',
+
     // File menu
     'file.new': '新建',
     'file.open': '打开...',
@@ -92,6 +96,15 @@ const DICT: Record<Lang, Record<string, string>> = {
     'fmt.image': '插入图片...',
     'fmt.clear': '清除格式',
 
+    // Table context menu
+    'table.addRowBefore': '表格：在上方插入行',
+    'table.addRowAfter': '表格：在下方插入行',
+    'table.deleteRow': '表格：删除当前行',
+    'table.addColBefore': '表格：在左侧插入列',
+    'table.addColAfter': '表格：在右侧插入列',
+    'table.deleteCol': '表格：删除当前列',
+    'table.deleteTable': '表格：删除整个表格',
+
     // View menu
     'view.sidebar': '显示/隐藏侧边栏',
     'view.outline': '大纲视图',
@@ -128,13 +141,23 @@ const DICT: Record<Lang, Record<string, string>> = {
     'sidebar.newFile': '新建文件',
     'sidebar.newFolder': '新建文件夹',
     'sidebar.refresh': '刷新',
+    'sidebar.rename': '重命名...',
+    'sidebar.revealInExplorer': '在文件资源管理器中显示',
+    'sidebar.delete': '删除',
+    'sidebar.renamePrompt': '重命名为：',
+    'sidebar.deleteConfirm': '确定要永久删除 “{name}” 吗？',
     'sidebar.filterArticles': '筛选文章...',
     'sidebar.searchPlaceholder': '在工作区中搜索...',
     'sidebar.noMatches': '未找到匹配项',
+    'sidebar.newFilePlaceholder': '输入文件名，回车创建（默认 {name}）',
+    'sidebar.newFolderPlaceholder': '输入文件夹名，回车创建（默认 {name}）',
 
     // Status bar
     'status.words': '字',
     'status.chars': '字符',
+    'status.charsNoSpaces': '不含空格字符',
+    'status.cjkLatin': '中文字符 / 英文词',
+    'status.structure': '标题 / 代码块 / 表格',
     'status.lines': '行',
     'status.paragraphs': '段落',
     'status.readTime': '预计阅读',
@@ -146,6 +169,8 @@ const DICT: Record<Lang, Record<string, string>> = {
     'status.typewriter': '打字机',
     'status.saved': '已保存',
     'status.unsaved': '未保存',
+    'status.toggleEol': '切换换行符 (LF / CRLF)',
+    'status.statsTitle': '文档统计信息',
 
     // Find & Replace
     'find.placeholder': '查找...',
@@ -155,6 +180,27 @@ const DICT: Record<Lang, Record<string, string>> = {
     'find.case': '区分大小写',
     'find.word': '全词匹配',
     'find.regex': '正则表达式',
+    'find.prev': '上一个匹配 (Shift+Enter)',
+    'find.next': '下一个匹配 (Enter)',
+    'find.close': '关闭 (Esc)',
+
+    // Quick Open
+    'quickOpen.placeholder': '输入文件名快速打开...',
+    'quickOpen.noFolder': '请先打开文件夹，或从最近打开的文件中选择...',
+    'quickOpen.empty': '未找到匹配的 Markdown 文件',
+
+    // Dialogs
+    'dialog.tableRows': '行数（含表头）',
+    'dialog.tableCols': '列数',
+    'dialog.linkText': '链接文本',
+    'dialog.linkTextPlaceholder': '显示的文本',
+    'dialog.linkUrl': '链接地址 / 锚点',
+    'dialog.linkUrlPlaceholder': 'https://example.com 或 #标题',
+    'dialog.imagePath': '图片路径或网址',
+    'dialog.imagePathPlaceholder': 'https://... 或 ./assets/pic.png',
+    'dialog.imageBrowse': '浏览...',
+    'dialog.imageAlt': '替代文本 / 图片说明',
+    'dialog.imageAltPlaceholder': '图片描述',
 
     // Preferences
     'pref.title': '偏好设置',
@@ -166,6 +212,64 @@ const DICT: Record<Lang, Record<string, string>> = {
     'pref.tab.export': '导出',
     'pref.close': '关闭',
     'pref.saved': '偏好设置已保存',
+
+    'pref.sec.general': '通用设置',
+    'pref.language': '界面语言 / Language',
+    'pref.autoSave': '自动保存',
+    'pref.autoSaveInterval': '自动保存间隔（秒）',
+    'pref.defaultEol': '默认换行符',
+
+    'pref.sec.editor': '编辑器行为',
+    'pref.indentSize': '缩进宽度（空格数）',
+    'pref.smartPunctuation': '智能标点转换（— – …）',
+    'pref.autoPairBrackets': '自动补全括号与引号',
+    'pref.showLineNumbers': '代码块显示行号',
+    'pref.focusMode': '专注模式（F8）',
+    'pref.typewriterMode': '打字机模式（F9）',
+
+    'pref.sec.image': '插入或粘贴图片时',
+    'pref.imageAction': '图片处理方式',
+    'pref.imageAction.filenameAssets': '复制到 ./${filename}.assets',
+    'pref.imageAction.assets': '复制到 ./assets',
+    'pref.imageAction.custom': '复制到指定目录',
+    'pref.imageAction.keep': '无特殊操作（保留原路径）',
+    'pref.imageCustomFolder': '自定义图片目录',
+    'pref.imageCustomPlaceholder': './assets 或 ./${filename}.assets',
+    'pref.imagePreferRelative': '优先使用相对路径',
+    'pref.imageApplyLocal': '对本地图片同样应用以上规则',
+
+    'pref.sec.markdown': 'Markdown 扩展语法',
+    'pref.enableInlineMath': '行内公式（$...$）',
+    'pref.enableSubscript': '下标（~sub~）',
+    'pref.enableSuperscript': '上标（^sup^）',
+    'pref.enableHighlight': '高亮标记（==mark==）',
+    'pref.enableDiagrams': '图表渲染（Mermaid）',
+    'pref.enableEmoji': 'Emoji 短码自动补全（:rocket:）',
+    'pref.headingAutoNumber': '标题自动编号（1.1, 1.2）',
+
+    'pref.sec.appearance': '主题与排版',
+    'pref.theme': '当前主题',
+    'pref.fontSize': '正文字号（px）',
+    'pref.lineHeight': '行高倍数',
+    'pref.maxWidth': '写作区最大宽度（px）',
+    'pref.bodyFont': '正文字体',
+    'pref.bodyFontPlaceholder': '使用主题默认字体',
+    'pref.codeFont': '代码字体',
+    'pref.showStatusBar': '显示底部状态栏',
+    'pref.wordCountUnit': '字数统计显示单位',
+    'pref.wc.words': '字数（中英文混合）',
+    'pref.wc.chars': '字符数',
+    'pref.wc.lines': '行数',
+    'pref.wc.readingTime': '预计阅读时长',
+
+    'pref.sec.export': '导出与 Pandoc 集成',
+    'pref.exportDesc':
+      'HTML、PDF（打印）、Word（.docx）、EPUB 3（.epub）、LaTeX（.tex）、RTF、RST、MediaWiki、纯文本与 AST JSON 均由纯 Rust 原生内置，无需安装 Pandoc。如需额外导出 ODT / OPML，可在下方配置 Pandoc 路径：',
+    'pref.pandocPath': 'Pandoc 可执行文件路径',
+    'pref.pandocPlaceholder': 'pandoc（自动检测）',
+    'pref.detectPandoc': '检测 Pandoc',
+    'pref.pandocFound': '已检测到 Pandoc：{path}',
+    'pref.pandocNotFound': '未在环境变量 PATH 中找到 Pandoc',
 
     // Misc
     'common.cancel': '取消',
@@ -180,6 +284,9 @@ const DICT: Record<Lang, Record<string, string>> = {
     'menu.view': 'View',
     'menu.themes': 'Themes',
     'menu.help': 'Help',
+
+    'topbar.focus': 'Focus',
+    'topbar.typewriter': 'Typewriter',
 
     'file.new': 'New',
     'file.open': 'Open...',
@@ -258,6 +365,14 @@ const DICT: Record<Lang, Record<string, string>> = {
     'fmt.image': 'Image...',
     'fmt.clear': 'Clear Format',
 
+    'table.addRowBefore': 'Table: Insert Row Above',
+    'table.addRowAfter': 'Table: Insert Row Below',
+    'table.deleteRow': 'Table: Delete Row',
+    'table.addColBefore': 'Table: Insert Column Left',
+    'table.addColAfter': 'Table: Insert Column Right',
+    'table.deleteCol': 'Table: Delete Column',
+    'table.deleteTable': 'Table: Delete Table',
+
     'view.sidebar': 'Toggle Sidebar',
     'view.outline': 'Outline',
     'view.files': 'File Tree',
@@ -290,12 +405,22 @@ const DICT: Record<Lang, Record<string, string>> = {
     'sidebar.newFile': 'New File',
     'sidebar.newFolder': 'New Folder',
     'sidebar.refresh': 'Refresh',
+    'sidebar.rename': 'Rename...',
+    'sidebar.revealInExplorer': 'Reveal in Explorer',
+    'sidebar.delete': 'Delete',
+    'sidebar.renamePrompt': 'Rename to:',
+    'sidebar.deleteConfirm': 'Delete "{name}" permanently?',
     'sidebar.filterArticles': 'Filter articles...',
     'sidebar.searchPlaceholder': 'Search in workspace...',
     'sidebar.noMatches': 'No matches found',
+    'sidebar.newFilePlaceholder': 'File name, press Enter (default {name})',
+    'sidebar.newFolderPlaceholder': 'Folder name, press Enter (default {name})',
 
     'status.words': 'Words',
     'status.chars': 'Chars',
+    'status.charsNoSpaces': 'No Spaces',
+    'status.cjkLatin': 'CJK / Latin',
+    'status.structure': 'Headings / Code / Tables',
     'status.lines': 'Lines',
     'status.paragraphs': 'Paragraphs',
     'status.readTime': 'Read Time',
@@ -307,6 +432,8 @@ const DICT: Record<Lang, Record<string, string>> = {
     'status.typewriter': 'Typewriter',
     'status.saved': 'Saved',
     'status.unsaved': 'Unsaved',
+    'status.toggleEol': 'Toggle Line Ending (LF / CRLF)',
+    'status.statsTitle': 'Document Statistics',
 
     'find.placeholder': 'Find...',
     'replace.placeholder': 'Replace with...',
@@ -315,6 +442,25 @@ const DICT: Record<Lang, Record<string, string>> = {
     'find.case': 'Case Sensitive',
     'find.word': 'Whole Word',
     'find.regex': 'Regex',
+    'find.prev': 'Previous Match (Shift+Enter)',
+    'find.next': 'Next Match (Enter)',
+    'find.close': 'Close (Esc)',
+
+    'quickOpen.placeholder': 'Type file name to Quick Open...',
+    'quickOpen.noFolder': 'Open a folder first, or select from recent files...',
+    'quickOpen.empty': 'No matching Markdown files',
+
+    'dialog.tableRows': 'Rows (including header)',
+    'dialog.tableCols': 'Columns',
+    'dialog.linkText': 'Link Text',
+    'dialog.linkTextPlaceholder': 'Display text',
+    'dialog.linkUrl': 'URL / Anchor',
+    'dialog.linkUrlPlaceholder': 'https://example.com or #heading',
+    'dialog.imagePath': 'Image Path or URL',
+    'dialog.imagePathPlaceholder': 'https://... or ./assets/pic.png',
+    'dialog.imageBrowse': 'Browse...',
+    'dialog.imageAlt': 'Alt / Caption',
+    'dialog.imageAltPlaceholder': 'Image description',
 
     'pref.title': 'Preferences',
     'pref.tab.general': 'General',
@@ -325,6 +471,64 @@ const DICT: Record<Lang, Record<string, string>> = {
     'pref.tab.export': 'Export',
     'pref.close': 'Close',
     'pref.saved': 'Preferences saved',
+
+    'pref.sec.general': 'General',
+    'pref.language': 'Language / 语言',
+    'pref.autoSave': 'Auto Save',
+    'pref.autoSaveInterval': 'Auto Save Interval (seconds)',
+    'pref.defaultEol': 'Default Line Ending',
+
+    'pref.sec.editor': 'Editor Behavior',
+    'pref.indentSize': 'Indent Size (spaces)',
+    'pref.smartPunctuation': 'Smart Punctuation (— – …)',
+    'pref.autoPairBrackets': 'Auto Pair Brackets & Quotes',
+    'pref.showLineNumbers': 'Show Line Numbers in Code Fences',
+    'pref.focusMode': 'Focus Mode (F8)',
+    'pref.typewriterMode': 'Typewriter Mode (F9)',
+
+    'pref.sec.image': 'When Inserting or Pasting Images',
+    'pref.imageAction': 'Image Action',
+    'pref.imageAction.filenameAssets': 'Copy to ./${filename}.assets',
+    'pref.imageAction.assets': 'Copy to ./assets',
+    'pref.imageAction.custom': 'Copy to Custom Folder',
+    'pref.imageAction.keep': 'No special action (keep original)',
+    'pref.imageCustomFolder': 'Custom Image Folder',
+    'pref.imageCustomPlaceholder': './assets or ./${filename}.assets',
+    'pref.imagePreferRelative': 'Prefer Relative Path if Possible',
+    'pref.imageApplyLocal': 'Apply Above Rules to Local Images',
+
+    'pref.sec.markdown': 'Markdown Extended Syntax',
+    'pref.enableInlineMath': 'Inline Math ($...$)',
+    'pref.enableSubscript': 'Subscript (~sub~)',
+    'pref.enableSuperscript': 'Superscript (^sup^)',
+    'pref.enableHighlight': 'Highlight (==mark==)',
+    'pref.enableDiagrams': 'Diagrams (Mermaid)',
+    'pref.enableEmoji': 'Emoji Shortcodes (:rocket:)',
+    'pref.headingAutoNumber': 'Auto Number Headings (1.1, 1.2)',
+
+    'pref.sec.appearance': 'Theme & Typography',
+    'pref.theme': 'Theme',
+    'pref.fontSize': 'Font Size (px)',
+    'pref.lineHeight': 'Line Height',
+    'pref.maxWidth': 'Writing Max Width (px)',
+    'pref.bodyFont': 'Body Font Family',
+    'pref.bodyFontPlaceholder': 'Theme default',
+    'pref.codeFont': 'Code Font Family',
+    'pref.showStatusBar': 'Show Status Bar',
+    'pref.wordCountUnit': 'Word Count Display Unit',
+    'pref.wc.words': 'Words (CJK + Latin)',
+    'pref.wc.chars': 'Characters',
+    'pref.wc.lines': 'Lines',
+    'pref.wc.readingTime': 'Reading Time',
+
+    'pref.sec.export': 'Export & Pandoc Integration',
+    'pref.exportDesc':
+      'HTML, PDF (Print), Word (.docx), EPUB 3 (.epub), LaTeX (.tex), RTF, RST, MediaWiki, Plain Text, and AST JSON are natively built-in using pure Rust — no Pandoc required. Optionally configure Pandoc below for extra formats (ODT/OPML):',
+    'pref.pandocPath': 'Pandoc Executable Path',
+    'pref.pandocPlaceholder': 'pandoc (auto-detect)',
+    'pref.detectPandoc': 'Detect Pandoc',
+    'pref.pandocFound': 'Pandoc found: {path}',
+    'pref.pandocNotFound': 'Pandoc not found on PATH',
 
     'common.cancel': 'Cancel',
     'common.confirm': 'OK',
@@ -342,6 +546,12 @@ export function getLang(): Lang {
   return currentLang;
 }
 
-export function t(key: string): string {
-  return DICT[currentLang][key] ?? DICT.en[key] ?? key;
+export function t(key: string, params?: Record<string, string | number>): string {
+  let text = DICT[currentLang][key] ?? DICT.en[key] ?? key;
+  if (params) {
+    for (const [k, v] of Object.entries(params)) {
+      text = text.replace(`{${k}}`, String(v));
+    }
+  }
+  return text;
 }
