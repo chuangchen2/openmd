@@ -1,5 +1,6 @@
 pub mod assets;
 pub mod emoji;
+pub mod encoding;
 pub mod export;
 pub mod markdown;
 pub mod settings;

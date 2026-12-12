@@ -9,6 +9,9 @@ use openmd_core::assets::{
     import_local_image, resolve_local_image_path, save_image_base64, SavedImageResult,
 };
 use openmd_core::emoji::{search_emoji, EmojiEntry};
+use openmd_core::encoding::{
+    read_file_with_encoding, supported_encodings, write_file_with_encoding, EncodingInfo,
+};
 use openmd_core::export::{detect_pandoc, export_to_file, ExportFormat, ExportOptions};
 use openmd_core::markdown::{
     extract_outline, format_markdown, markdown_to_html, HeadingItem, RenderOptions,
@@ -31,12 +34,19 @@ pub struct FileReadResult {
     pub name: String,
     pub content: String,
     pub line_ending: String,
+    pub encoding: String,
 }
 
 #[tauri::command]
-pub fn read_file_text(path: String) -> Result<FileReadResult, String> {
+pub fn list_encodings() -> Vec<EncodingInfo> {
+    supported_encodings()
+}
+
+#[tauri::command]
+pub fn read_file_text(path: String, encoding: Option<String>) -> Result<FileReadResult, String> {
     let p = PathBuf::from(&path);
-    let raw = fs::read_to_string(&p).map_err(|e| format!("Failed to read {}: {}", path, e))?;
+    let (raw, resolved_encoding) = read_file_with_encoding(&p, encoding.as_deref())
+        .map_err(|e| format!("Failed to read {}: {}", path, e))?;
     let line_ending = if raw.contains("\r\n") { "crlf" } else { "lf" }.to_string();
     let normalized = raw.replace("\r\n", "\n");
     let name = p
@@ -54,6 +64,7 @@ pub fn read_file_text(path: String) -> Result<FileReadResult, String> {
         name,
         content: normalized,
         line_ending,
+        encoding: resolved_encoding,
     })
 }
 
@@ -62,17 +73,16 @@ pub fn write_file_text(
     path: String,
     content: String,
     line_ending: Option<String>,
+    encoding: Option<String>,
 ) -> Result<(), String> {
     let p = PathBuf::from(&path);
-    if let Some(parent) = p.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
     let normalized = content.replace("\r\n", "\n");
     let final_text = match line_ending.as_deref() {
         Some("crlf") => normalized.replace('\n', "\r\n"),
         _ => normalized,
     };
-    fs::write(&p, final_text).map_err(|e| format!("Failed to write {}: {}", path, e))?;
+    write_file_with_encoding(&p, &final_text, encoding.as_deref())
+        .map_err(|e| format!("Failed to write {}: {}", path, e))?;
 
     let mut settings = load_settings();
     push_recent(&mut settings.recent_files, &path, 20);

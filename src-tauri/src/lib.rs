@@ -10,6 +10,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(WatcherState::default())
         .invoke_handler(tauri::generate_handler![
+            commands::list_encodings,
             commands::read_file_text,
             commands::write_file_text,
             commands::scan_workspace_tree,

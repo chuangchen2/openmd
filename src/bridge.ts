@@ -138,7 +138,27 @@ export interface FileReadResult {
   name: string;
   content: string;
   line_ending: 'lf' | 'crlf';
+  encoding: string;
 }
+
+export interface EncodingInfo {
+  id: string;
+  label: string;
+}
+
+export const SUPPORTED_ENCODINGS: EncodingInfo[] = [
+  { id: 'utf-8', label: 'UTF-8' },
+  { id: 'utf-8-bom', label: 'UTF-8 with BOM' },
+  { id: 'gb18030', label: 'GB18030' },
+  { id: 'gbk', label: 'GBK' },
+  { id: 'big5', label: 'Big5' },
+  { id: 'utf-16le', label: 'UTF-16 LE' },
+  { id: 'utf-16be', label: 'UTF-16 BE' },
+  { id: 'shift_jis', label: 'Shift_JIS' },
+  { id: 'euc-kr', label: 'EUC-KR' },
+  { id: 'windows-1252', label: 'Windows-1252' },
+  { id: 'iso-8859-1', label: 'ISO-8859-1' },
+];
 
 export interface SavedImageResult {
   absolute_path: string;
@@ -369,12 +389,24 @@ export const bridge = {
     return null;
   },
 
-  async readFileText(path: string): Promise<FileReadResult> {
-    return await invoke<FileReadResult>('read_file_text', { path });
+  async listEncodings(): Promise<EncodingInfo[]> {
+    if (isTauri()) {
+      return await invoke<EncodingInfo[]>('list_encodings');
+    }
+    return SUPPORTED_ENCODINGS;
   },
 
-  async writeFileText(path: string, content: string, lineEnding: 'lf' | 'crlf'): Promise<void> {
-    await invoke('write_file_text', { path, content, lineEnding });
+  async readFileText(path: string, encoding?: string): Promise<FileReadResult> {
+    return await invoke<FileReadResult>('read_file_text', { path, encoding: encoding ?? null });
+  },
+
+  async writeFileText(
+    path: string,
+    content: string,
+    lineEnding: 'lf' | 'crlf',
+    encoding = 'utf-8'
+  ): Promise<void> {
+    await invoke('write_file_text', { path, content, lineEnding, encoding });
   },
 
   async scanWorkspaceTree(root: string, markdownOnly = true): Promise<FileNode> {

@@ -8,8 +8,10 @@ import {
   bridge,
   computeStatsLocal,
   isTauri,
+  SUPPORTED_ENCODINGS,
   type AppSettings,
   type DocumentStats,
+  type EncodingInfo,
   type ExportFormat,
   type ThemeInfo,
 } from './bridge';
@@ -39,6 +41,7 @@ interface DocumentTab {
   content: string;
   dirty: boolean;
   lineEnding: 'lf' | 'crlf';
+  encoding: string;
 }
 
 const WELCOME_DOC = `---
@@ -114,6 +117,7 @@ graph LR
 class OpenMdApp {
   private settings!: AppSettings;
   private themes: ThemeInfo[] = [];
+  private encodings: EncodingInfo[] = SUPPORTED_ENCODINGS;
   private tabs: DocumentTab[] = [];
   private activeTabId = '';
   private workspaceRoot: string | null = null;
@@ -137,6 +141,7 @@ class OpenMdApp {
     this.settings = await bridge.getSettings();
     setLang(this.settings.language);
     this.themes = await bridge.listThemes();
+    this.encodings = await bridge.listEncodings();
 
     this.customThemeStyleEl = document.createElement('style');
     this.customThemeStyleEl.id = 'custom-theme-style';
@@ -149,15 +154,18 @@ class OpenMdApp {
       content: WELCOME_DOC,
       dirty: false,
       lineEnding: this.settings.default_line_ending,
+      encoding: 'utf-8',
     };
     this.tabs = [initialTab];
     this.activeTabId = initialTab.id;
 
     this.buildDOM();
+    this.statusBar.setEncodings(this.encodings);
     await this.applyTheme(this.settings.theme);
     this.applyAppearanceSettings();
     this.updateStats(initialTab.content);
     this.bindGlobalShortcuts();
+    this.bindWheelZoom();
     this.setupAutoSave();
     this.setupFileWatchers();
 
@@ -263,6 +271,7 @@ class OpenMdApp {
       onToggleFocus: () => this.toggleFocusMode(),
       onToggleTypewriter: () => this.toggleTypewriterMode(),
       onToggleLineEnding: () => this.toggleLineEnding(),
+      onSelectEncoding: (encId) => this.handleSelectEncoding(encId),
       onZoomReset: () => this.setZoom(1.0),
     });
 
@@ -334,7 +343,14 @@ class OpenMdApp {
 
   private refreshStatusBar() {
     const tab = this.activeTab;
-    this.statusBar.update(this.settings, this.stats, tab.lineEnding, tab.dirty);
+    this.statusBar.update(
+      this.settings,
+      this.stats,
+      tab.lineEnding,
+      tab.encoding,
+      Boolean(tab.path),
+      tab.dirty
+    );
   }
 
   private renderTabBar() {
@@ -401,6 +417,7 @@ class OpenMdApp {
       content,
       dirty: false,
       lineEnding: this.settings.default_line_ending,
+      encoding: 'utf-8',
     };
     this.tabs.push(tab);
     this.activeTabId = tab.id;
@@ -428,6 +445,7 @@ class OpenMdApp {
         content: '',
         dirty: false,
         lineEnding: this.settings.default_line_ending,
+        encoding: 'utf-8',
       };
       this.tabs.push(fresh);
       this.activeTabId = fresh.id;
@@ -491,6 +509,7 @@ class OpenMdApp {
         content: res.content,
         dirty: false,
         lineEnding: res.line_ending,
+        encoding: res.encoding || 'utf-8',
       };
       this.tabs.push(tab);
       this.activeTabId = tab.id;
@@ -557,7 +576,7 @@ class OpenMdApp {
     }
 
     try {
-      await bridge.writeFileText(targetPath, md, tab.lineEnding);
+      await bridge.writeFileText(targetPath, md, tab.lineEnding, tab.encoding);
       tab.path = targetPath;
       tab.name = targetPath.split(/[\\/]/).pop() || tab.name;
       tab.dirty = false;
@@ -680,11 +699,56 @@ class OpenMdApp {
     this.refreshStatusBar();
   }
 
+  private async handleSelectEncoding(encodingId: string) {
+    const tab = this.activeTab;
+    const label = this.encodings.find((e) => e.id === encodingId)?.label || encodingId.toUpperCase();
+
+    if (tab.path && isTauri()) {
+      if (tab.dirty && !window.confirm(t('status.reopenEncodingConfirm', { encoding: label }))) {
+        return;
+      }
+      try {
+        const res = await bridge.readFileText(tab.path, encodingId);
+        tab.content = res.content;
+        tab.lineEnding = res.line_ending;
+        tab.encoding = res.encoding || encodingId;
+        tab.dirty = false;
+        this.wysiwyg.setMarkdown(tab.content, this.settings.smart_punctuation);
+        this.sourceEditor.setMarkdown(tab.content);
+        this.renderTabBar();
+        this.updateStats(tab.content);
+        showToast(t('status.reopenedWithEncoding', { encoding: label }));
+      } catch (err) {
+        showToast(String(err));
+      }
+    } else {
+      tab.encoding = encodingId;
+      this.refreshStatusBar();
+      showToast(t('status.encodingSet', { encoding: label }));
+    }
+  }
+
   private setZoom(level: number) {
-    this.settings.zoom_level = Math.round(Math.min(2.0, Math.max(0.6, level)) * 10) / 10;
+    this.settings.zoom_level = Math.round(Math.min(2.5, Math.max(0.5, level)) * 10) / 10;
     this.applyAppearanceSettings();
     this.persistSettings();
     this.refreshStatusBar();
+  }
+
+  private bindWheelZoom() {
+    window.addEventListener(
+      'wheel',
+      (e) => {
+        if (!(e.ctrlKey || e.metaKey)) return;
+        e.preventDefault();
+        if (e.deltaY < 0) {
+          this.setZoom(this.settings.zoom_level + 0.1);
+        } else if (e.deltaY > 0) {
+          this.setZoom(this.settings.zoom_level - 0.1);
+        }
+      },
+      { passive: false, capture: true }
+    );
   }
 
   // ---------- Themes & Preferences ----------
@@ -724,6 +788,7 @@ class OpenMdApp {
   private applyAppearanceSettings() {
     const s = this.settings;
     const root = document.documentElement;
+    root.style.setProperty('--editor-zoom', String(s.zoom_level));
     root.style.setProperty('--editor-font-size', `${Math.round(s.font_size * s.zoom_level)}px`);
     root.style.setProperty('--editor-line-height', String(s.line_height));
     root.style.setProperty('--editor-max-width', `${s.max_width}px`);
@@ -752,7 +817,7 @@ class OpenMdApp {
       tab.content = md;
       if (this.settings.auto_save && tab.path && isTauri()) {
         try {
-          await bridge.writeFileText(tab.path, md, tab.lineEnding);
+          await bridge.writeFileText(tab.path, md, tab.lineEnding, tab.encoding);
           tab.dirty = false;
           this.renderTabBar();
           this.refreshStatusBar();
@@ -772,7 +837,7 @@ class OpenMdApp {
     await bridge.onFileChanged((paths) => {
       const cur = this.activeTab;
       if (cur.path && !cur.dirty && paths.includes(cur.path)) {
-        bridge.readFileText(cur.path).then((res) => {
+        bridge.readFileText(cur.path, cur.encoding).then((res) => {
           if (res.content !== this.getCurrentMarkdown()) {
             cur.content = res.content;
             this.wysiwyg.setMarkdown(res.content, this.settings.smart_punctuation);

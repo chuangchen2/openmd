@@ -1,5 +1,10 @@
 import { t } from '../i18n';
-import type { AppSettings, DocumentStats } from '../bridge';
+import {
+  SUPPORTED_ENCODINGS,
+  type AppSettings,
+  type DocumentStats,
+  type EncodingInfo,
+} from '../bridge';
 
 export interface StatusBarCallbacks {
   onToggleSidebar: () => void;
@@ -7,41 +12,72 @@ export interface StatusBarCallbacks {
   onToggleFocus: () => void;
   onToggleTypewriter: () => void;
   onToggleLineEnding: () => void;
+  onSelectEncoding: (encodingId: string) => void;
   onZoomReset: () => void;
 }
 
 export class StatusBar {
   public el: HTMLElement;
-  private popover: HTMLElement;
+  private statsPopover: HTMLElement;
+  private encodingPopover: HTMLElement;
   private cb: StatusBarCallbacks;
   private stats: DocumentStats | null = null;
-  private lineEnding: 'lf' | 'crlf' = 'lf';
-  private dirty = false;
+  private encodings: EncodingInfo[] = SUPPORTED_ENCODINGS;
+  private currentEncoding = 'utf-8';
+  private hasFilePath = false;
 
   constructor(cb: StatusBarCallbacks) {
     this.cb = cb;
     this.el = document.createElement('footer');
     this.el.className = 'statusbar';
 
-    this.popover = document.createElement('div');
-    this.popover.className = 'stats-popover';
-    document.body.appendChild(this.popover);
+    this.statsPopover = document.createElement('div');
+    this.statsPopover.className = 'stats-popover';
+    document.body.appendChild(this.statsPopover);
+
+    this.encodingPopover = document.createElement('div');
+    this.encodingPopover.className = 'encoding-popover';
+    document.body.appendChild(this.encodingPopover);
 
     document.addEventListener('mousedown', (e) => {
+      const target = e.target as Node;
       if (
-        this.popover.classList.contains('visible') &&
-        !this.popover.contains(e.target as Node) &&
-        !this.el.contains(e.target as Node)
+        this.statsPopover.classList.contains('visible') &&
+        !this.statsPopover.contains(target) &&
+        !this.el.contains(target)
       ) {
-        this.popover.classList.remove('visible');
+        this.statsPopover.classList.remove('visible');
+      }
+      if (
+        this.encodingPopover.classList.contains('visible') &&
+        !this.encodingPopover.contains(target) &&
+        !this.el.contains(target)
+      ) {
+        this.encodingPopover.classList.remove('visible');
       }
     });
   }
 
-  public update(settings: AppSettings, stats: DocumentStats, lineEnding: 'lf' | 'crlf', dirty: boolean) {
+  public setEncodings(list: EncodingInfo[]) {
+    if (list.length > 0) this.encodings = list;
+  }
+
+  private getEncodingLabel(id: string): string {
+    const found = this.encodings.find((e) => e.id === id);
+    return found ? found.label : id.toUpperCase();
+  }
+
+  public update(
+    settings: AppSettings,
+    stats: DocumentStats,
+    lineEnding: 'lf' | 'crlf',
+    encoding: string,
+    hasFilePath: boolean,
+    dirty: boolean
+  ) {
     this.stats = stats;
-    this.lineEnding = lineEnding;
-    this.dirty = dirty;
+    this.currentEncoding = encoding || 'utf-8';
+    this.hasFilePath = hasFilePath;
     this.el.classList.toggle('hidden', !settings.show_status_bar);
 
     this.el.innerHTML = '';
@@ -49,7 +85,12 @@ export class StatusBar {
     const left = document.createElement('div');
     left.className = 'status-group';
 
-    const sideBtn = this.makeBtn(settings.sidebar_visible ? '◧' : '▭', t('view.sidebar'), settings.sidebar_visible, this.cb.onToggleSidebar);
+    const sideBtn = this.makeBtn(
+      settings.sidebar_visible ? '◧' : '▭',
+      t('view.sidebar'),
+      settings.sidebar_visible,
+      this.cb.onToggleSidebar
+    );
     const srcBtn = this.makeBtn(
       settings.source_mode ? `</> ${t('status.sourceMode')}` : '</>',
       `${t('view.sourceMode')} (Ctrl+/)`,
@@ -68,8 +109,29 @@ export class StatusBar {
     const right = document.createElement('div');
     right.className = 'status-group';
 
-    const zoomBtn = this.makeBtn(`${Math.round(settings.zoom_level * 100)}%`, t('view.zoomReset'), false, this.cb.onZoomReset);
-    const eolBtn = this.makeBtn(lineEnding.toUpperCase(), t('status.toggleEol'), false, this.cb.onToggleLineEnding);
+    const zoomBtn = this.makeBtn(
+      `${Math.round(settings.zoom_level * 100)}%`,
+      `${t('view.zoomReset')} (Ctrl+Wheel)`,
+      false,
+      this.cb.onZoomReset
+    );
+    const eolBtn = this.makeBtn(
+      lineEnding.toUpperCase(),
+      t('status.toggleEol'),
+      false,
+      this.cb.onToggleLineEnding
+    );
+    const encBtn = this.makeBtn(
+      this.getEncodingLabel(this.currentEncoding),
+      t('status.encodingTooltip'),
+      false,
+      () => {
+        this.statsPopover.classList.remove('visible');
+        this.renderEncodingPopover();
+        this.encodingPopover.classList.toggle('visible');
+      }
+    );
+    encBtn.classList.add('status-encoding-btn');
 
     let wcText = `${stats.words} ${t('status.words')}`;
     if (settings.word_count_unit === 'chars') {
@@ -81,19 +143,46 @@ export class StatusBar {
     }
 
     const wcBtn = this.makeBtn(wcText, t('status.statsTitle'), false, () => {
-      this.renderPopover();
-      this.popover.classList.toggle('visible');
+      this.encodingPopover.classList.remove('visible');
+      this.renderStatsPopover();
+      this.statsPopover.classList.toggle('visible');
     });
 
-    right.append(zoomBtn, eolBtn, wcBtn);
+    right.append(zoomBtn, eolBtn, encBtn, wcBtn);
     this.el.append(left, right);
 
-    if (this.popover.classList.contains('visible')) {
-      this.renderPopover();
+    if (this.statsPopover.classList.contains('visible')) {
+      this.renderStatsPopover();
+    }
+    if (this.encodingPopover.classList.contains('visible')) {
+      this.renderEncodingPopover();
     }
   }
 
-  private renderPopover() {
+  private renderEncodingPopover() {
+    this.encodingPopover.innerHTML = '';
+
+    const title = document.createElement('div');
+    title.className = 'encoding-popover-title';
+    title.textContent = this.hasFilePath
+      ? t('status.reopenEncodingTitle')
+      : t('status.setEncodingTitle');
+    this.encodingPopover.appendChild(title);
+
+    for (const enc of this.encodings) {
+      const btn = document.createElement('button');
+      const isActive = enc.id === this.currentEncoding;
+      btn.className = `encoding-option${isActive ? ' active' : ''}`;
+      btn.innerHTML = `<span class="menu-check">${isActive ? '✓' : ''}</span><span>${enc.label}</span>`;
+      btn.onclick = () => {
+        this.encodingPopover.classList.remove('visible');
+        this.cb.onSelectEncoding(enc.id);
+      };
+      this.encodingPopover.appendChild(btn);
+    }
+  }
+
+  private renderStatsPopover() {
     if (!this.stats) return;
     const s = this.stats;
     const rt =
@@ -101,7 +190,7 @@ export class StatusBar {
         ? `${s.reading_time_minutes} ${t('status.min')} ${s.reading_time_seconds} ${t('status.sec')}`
         : `${s.reading_time_seconds} ${t('status.sec')}`;
 
-    this.popover.innerHTML = `
+    this.statsPopover.innerHTML = `
       <div class="stats-row"><span>${t('status.words')}</span><span class="stats-val">${s.words}</span></div>
       <div class="stats-row"><span>${t('status.cjkLatin')}</span><span class="stats-val">${s.cjk_chars} / ${s.non_cjk_words}</span></div>
       <div class="stats-row"><span>${t('status.chars')}</span><span class="stats-val">${s.chars_with_spaces}</span></div>

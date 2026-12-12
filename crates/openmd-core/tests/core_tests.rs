@@ -3,6 +3,10 @@ use std::io::Cursor;
 use tempfile::tempdir;
 use openmd_core::assets::{import_local_image, save_image_base64, ImageInsertAction};
 use openmd_core::emoji::{lookup_emoji, replace_emoji_shortcodes, search_emoji};
+use openmd_core::encoding::{
+    decode_bytes, detect_encoding, encode_text, read_file_with_encoding, supported_encodings,
+    write_file_with_encoding,
+};
 use openmd_core::export::{export_to_bytes, ExportFormat, ExportOptions};
 use openmd_core::markdown::{
     extract_footnotes, extract_front_matter, extract_outline, format_markdown, markdown_to_html,
@@ -313,4 +317,38 @@ fn test_all_pure_rust_exporters() {
     assert!(ast_json.contains("\"kind\": \"Document\""));
     let ast = parse_to_ast(SAMPLE_MD);
     assert_eq!(ast.kind, "Document");
+}
+
+#[test]
+fn test_multi_encoding_roundtrip_and_detection() {
+    let list = supported_encodings();
+    assert!(list.iter().any(|e| e.id == "utf-8"));
+    assert!(list.iter().any(|e| e.id == "gbk"));
+    assert!(list.iter().any(|e| e.id == "utf-16le"));
+
+    let zh_text = "# 你好 OpenMD\n多编码测试：简体中文 + English 123\n";
+    for enc in ["utf-8", "utf-8-bom", "gbk", "gb18030", "utf-16le", "utf-16be"] {
+        let bytes = encode_text(zh_text, Some(enc)).unwrap();
+        let (decoded, used) = decode_bytes(&bytes, Some(enc)).unwrap();
+        assert_eq!(used, enc);
+        assert_eq!(decoded, zh_text, "round-trip failed for {}", enc);
+    }
+
+    // Auto-detection checks
+    let utf8_bom = encode_text(zh_text, Some("utf-8-bom")).unwrap();
+    assert_eq!(detect_encoding(&utf8_bom), "utf-8-bom");
+
+    let utf16le = encode_text(zh_text, Some("utf-16le")).unwrap();
+    assert_eq!(detect_encoding(&utf16le), "utf-16le");
+
+    let gbk_bytes = encode_text(zh_text, Some("gbk")).unwrap();
+    assert_eq!(detect_encoding(&gbk_bytes), "gb18030");
+
+    // File read/write with explicit encoding
+    let dir = tempdir().unwrap();
+    let gbk_file = dir.path().join("legacy-gbk.md");
+    write_file_with_encoding(&gbk_file, zh_text, Some("gbk")).unwrap();
+    let (reopened, enc_used) = read_file_with_encoding(&gbk_file, Some("gbk")).unwrap();
+    assert_eq!(enc_used, "gbk");
+    assert_eq!(reopened, zh_text);
 }

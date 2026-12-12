@@ -171,6 +171,12 @@ const DICT: Record<Lang, Record<string, string>> = {
     'status.unsaved': '未保存',
     'status.toggleEol': '切换换行符 (LF / CRLF)',
     'status.statsTitle': '文档统计信息',
+    'status.encodingTooltip': '文件编码（点击选择其他编码重新打开）',
+    'status.reopenEncodingTitle': '通过编码重新打开',
+    'status.setEncodingTitle': '选择保存编码',
+    'status.reopenEncodingConfirm': '当前文件有未保存的修改，使用 {encoding} 重新打开将覆盖未保存的内容，确定继续吗？',
+    'status.reopenedWithEncoding': '已使用 {encoding} 重新打开',
+    'status.encodingSet': '已将文件编码设为 {encoding}',
 
     // Find & Replace
     'find.placeholder': '查找...',
@@ -434,6 +440,12 @@ const DICT: Record<Lang, Record<string, string>> = {
     'status.unsaved': 'Unsaved',
     'status.toggleEol': 'Toggle Line Ending (LF / CRLF)',
     'status.statsTitle': 'Document Statistics',
+    'status.encodingTooltip': 'File Encoding (click to reopen with another encoding)',
+    'status.reopenEncodingTitle': 'Reopen with Encoding',
+    'status.setEncodingTitle': 'Select File Encoding',
+    'status.reopenEncodingConfirm': 'Discard unsaved changes and reopen with {encoding}?',
+    'status.reopenedWithEncoding': 'Reopened with {encoding}',
+    'status.encodingSet': 'File encoding set to {encoding}',
 
     'find.placeholder': 'Find...',
     'replace.placeholder': 'Replace with...',
