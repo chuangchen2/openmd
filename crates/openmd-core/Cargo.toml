@@ -1,0 +1,21 @@
+[package]
+name = "openmd-core"
+version.workspace = true
+edition.workspace = true
+description = "Core Markdown AST, CJK word statistics, workspace search, asset management, theme loader, and multi-format pure-Rust export engine for OpenMD"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+pulldown-cmark = "0.13"
+regex = "1"
+walkdir = "2"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+base64 = "0.22"
+chrono = { version = "0.4", features = ["serde"] }
+dirs = "5"
+thiserror = "2"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tempfile = "3"

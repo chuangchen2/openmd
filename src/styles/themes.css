@@ -1,0 +1,181 @@
+/* ============================================================================
+   OpenMD Built-in Themes (Faithful CSS Recreations of Classic Typora Themes)
+   GitHub | Night | Newsprint | Pixyll | Whitey | Gothic
+   ============================================================================ */
+
+/* 1. GitHub (Default) */
+body.theme-github {
+  --bg-color: #ffffff;
+  --side-bar-bg: #f6f8fa;
+  --chrome-bg: #f3f4f6;
+  --text-color: #24292f;
+  --heading-color: #1f2328;
+  --muted-color: #656d76;
+  --accent-color: #0969da;
+  --accent-soft: rgba(9, 105, 218, 0.1);
+  --border-color: #d8dee4;
+  --code-bg: #f6f8fa;
+  --code-inline-bg: rgba(175, 184, 193, 0.22);
+  --quote-border: #d0d7de;
+  --quote-bg: #f6f8fa;
+  --table-head-bg: #f6f8fa;
+  --table-stripe-bg: #f9fafb;
+  --hover-bg: rgba(0, 0, 0, 0.05);
+  --active-bg: rgba(9, 105, 218, 0.12);
+  --menu-bg: #ffffff;
+  --shadow: 0 8px 28px rgba(15, 23, 42, 0.12);
+  --mark-bg: #fff3a1;
+  --mark-fg: #1f2328;
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-heading: var(--font-body);
+}
+
+/* 2. Night (Classic Typora Dark) */
+body.theme-night {
+  color-scheme: dark;
+  --bg-color: #282c34;
+  --side-bar-bg: #21252b;
+  --chrome-bg: #1d2026;
+  --text-color: #d7dae0;
+  --heading-color: #f0f4f8;
+  --muted-color: #8b95a5;
+  --accent-color: #61afef;
+  --accent-soft: rgba(97, 175, 239, 0.16);
+  --border-color: #3a404d;
+  --code-bg: #21252b;
+  --code-inline-bg: rgba(255, 255, 255, 0.09);
+  --quote-border: #5c6370;
+  --quote-bg: rgba(255, 255, 255, 0.03);
+  --table-head-bg: #2c313c;
+  --table-stripe-bg: rgba(255, 255, 255, 0.02);
+  --hover-bg: rgba(255, 255, 255, 0.07);
+  --active-bg: rgba(97, 175, 239, 0.2);
+  --menu-bg: #252932;
+  --shadow: 0 10px 32px rgba(0, 0, 0, 0.48);
+  --mark-bg: #7c6213;
+  --mark-fg: #fef9c3;
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-heading: var(--font-body);
+}
+
+/* 3. Newsprint (Editorial Serif Paper) */
+body.theme-newsprint {
+  --bg-color: #f3f2ee;
+  --side-bar-bg: #eae8e1;
+  --chrome-bg: #e5e2da;
+  --text-color: #1f0909;
+  --heading-color: #141414;
+  --muted-color: #6b675e;
+  --accent-color: #065588;
+  --accent-soft: rgba(6, 85, 136, 0.1);
+  --border-color: #d5d1c6;
+  --code-bg: #e9e6de;
+  --code-inline-bg: rgba(0, 0, 0, 0.06);
+  --quote-border: #9a9488;
+  --quote-bg: rgba(0, 0, 0, 0.025);
+  --table-head-bg: #e6e3da;
+  --table-stripe-bg: rgba(0, 0, 0, 0.018);
+  --hover-bg: rgba(0, 0, 0, 0.05);
+  --active-bg: rgba(6, 85, 136, 0.12);
+  --menu-bg: #f7f6f2;
+  --shadow: 0 8px 24px rgba(31, 9, 9, 0.12);
+  --mark-bg: #f9e79f;
+  --mark-fg: #1f0909;
+  --font-body: "PT Serif", Georgia, "Noto Serif SC", "Songti SC", "SimSun", serif;
+  --font-heading: "PT Serif", Georgia, "Noto Serif SC", serif;
+}
+
+/* 4. Pixyll (Clean Typographic Blog) */
+body.theme-pixyll {
+  --bg-color: #ffffff;
+  --side-bar-bg: #f8f9fa;
+  --chrome-bg: #f1f3f5;
+  --text-color: #333333;
+  --heading-color: #1a1a1a;
+  --muted-color: #7a7a7a;
+  --accent-color: #0076df;
+  --accent-soft: rgba(0, 118, 223, 0.1);
+  --border-color: #e6e8eb;
+  --code-bg: #f7f8f9;
+  --code-inline-bg: #f1f3f5;
+  --quote-border: #7a7a7a;
+  --quote-bg: #fafafa;
+  --table-head-bg: #f4f5f7;
+  --table-stripe-bg: #fafbfc;
+  --hover-bg: rgba(0, 0, 0, 0.045);
+  --active-bg: rgba(0, 118, 223, 0.1);
+  --menu-bg: #ffffff;
+  --shadow: 0 8px 26px rgba(0, 0, 0, 0.1);
+  --mark-bg: #fef08a;
+  --mark-fg: #1a1a1a;
+  --font-body: "Merriweather", Georgia, "Noto Serif SC", serif;
+  --font-heading: "Lato", -apple-system, "Segoe UI", "PingFang SC", sans-serif;
+}
+
+/* 5. Whitey (Warm Minimal Paper) */
+body.theme-whitey {
+  --bg-color: #fdfdfd;
+  --side-bar-bg: #f4f4f2;
+  --chrome-bg: #efefec;
+  --text-color: #363636;
+  --heading-color: #222222;
+  --muted-color: #777777;
+  --accent-color: #4183c4;
+  --accent-soft: rgba(65, 131, 196, 0.1);
+  --border-color: #e4e4e0;
+  --code-bg: #f5f5f3;
+  --code-inline-bg: #eeeeeb;
+  --quote-border: #cccccc;
+  --quote-bg: #f9f9f7;
+  --table-head-bg: #f2f2ef;
+  --table-stripe-bg: #fafaf8;
+  --hover-bg: rgba(0, 0, 0, 0.045);
+  --active-bg: rgba(65, 131, 196, 0.11);
+  --menu-bg: #ffffff;
+  --shadow: 0 6px 22px rgba(0, 0, 0, 0.09);
+  --mark-bg: #fde68a;
+  --mark-fg: #222;
+  --font-body: "Vollkorn", Georgia, "Noto Serif SC", "Microsoft YaHei", serif;
+  --font-heading: "Vollkorn", Georgia, serif;
+}
+
+/* 6. Gothic (Crisp Geometric Sans) */
+body.theme-gothic {
+  --bg-color: #fcfcfc;
+  --side-bar-bg: #f2f4f7;
+  --chrome-bg: #ebeff3;
+  --text-color: #2c2c2c;
+  --heading-color: #111111;
+  --muted-color: #6b7280;
+  --accent-color: #0e7490;
+  --accent-soft: rgba(14, 116, 144, 0.1);
+  --border-color: #dbe2e8;
+  --code-bg: #f1f5f9;
+  --code-inline-bg: #e2e8f0;
+  --quote-border: #0e7490;
+  --quote-bg: #f0f9ff;
+  --table-head-bg: #edf2f7;
+  --table-stripe-bg: #f8fafc;
+  --hover-bg: rgba(0, 0, 0, 0.045);
+  --active-bg: rgba(14, 116, 144, 0.12);
+  --menu-bg: #ffffff;
+  --shadow: 0 8px 26px rgba(15, 23, 42, 0.1);
+  --mark-bg: #fef08a;
+  --mark-fg: #111;
+  --font-body: "Century Gothic", "Avenir Next", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-heading: var(--font-body);
+}
+
+/* Highlight.js dark theme harmonization for Night theme */
+body.theme-night .hljs { color: #abb2bf; }
+body.theme-night .hljs-keyword,
+body.theme-night .hljs-selector-tag { color: #c678dd; }
+body.theme-night .hljs-string,
+body.theme-night .hljs-attr { color: #98c379; }
+body.theme-night .hljs-number,
+body.theme-night .hljs-literal { color: #d19a66; }
+body.theme-night .hljs-title,
+body.theme-night .hljs-function { color: #61afef; }
+body.theme-night .hljs-comment { color: #5c6370; font-style: italic; }
+body.theme-night .hljs-built_in,
+body.theme-night .hljs-type { color: #e5c07b; }
