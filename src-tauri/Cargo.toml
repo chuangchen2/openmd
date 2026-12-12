@@ -11,6 +11,9 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
 [dependencies]
 openmd-core = { path = "../crates/openmd-core" }
 tauri = { version = "2", features = ["protocol-asset"] }

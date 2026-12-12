@@ -39,6 +39,8 @@ npm run build
 # Run desktop app in development mode
 npm run tauri dev
 
-# Build release native Windows executable
+# Build release native Windows executable (embeds frontend assets)
 npm run tauri build
+# Or build standalone binary directly via Cargo:
+npm run build && cargo build --release -p openmd --features custom-protocol
 ```
