@@ -50,6 +50,8 @@ export class SidebarPanel {
   private searchRegex = false;
   private contentEl!: HTMLElement;
   private tabsEl!: HTMLElement;
+  private segPillEl!: HTMLElement;
+  private tabButtons = new Map<SidebarTab, HTMLButtonElement>();
   private innerEl!: HTMLElement;
   private currentWidth = 260;
 
@@ -67,7 +69,7 @@ export class SidebarPanel {
     this.innerEl.className = 'sidebar-inner';
 
     this.tabsEl = document.createElement('div');
-    this.tabsEl.className = 'sidebar-tabs';
+    this.tabsEl.className = 'sidebar-header';
 
     this.contentEl = document.createElement('div');
     this.contentEl.className = 'sidebar-content';
@@ -212,20 +214,69 @@ export class SidebarPanel {
   }
 
   private renderTabs() {
-    this.tabsEl.innerHTML = '';
     const tabs: Array<[SidebarTab, string]> = [
       ['outline', t('sidebar.outline')],
       ['files', t('sidebar.files')],
       ['articles', t('sidebar.articles')],
       ['search', t('sidebar.search')],
     ];
-    for (const [id, label] of tabs) {
-      const btn = document.createElement('button');
-      btn.className = `sidebar-tab-btn${this.activeTab === id ? ' active' : ''}`;
-      btn.textContent = label;
-      btn.onclick = () => this.setTab(id);
-      this.tabsEl.appendChild(btn);
+
+    if (!this.segPillEl) {
+      this.tabsEl.innerHTML = '';
+      const seg = document.createElement('div');
+      seg.className = 'sidebar-segmented';
+
+      this.segPillEl = document.createElement('div');
+      this.segPillEl.className = 'sidebar-seg-pill';
+      seg.appendChild(this.segPillEl);
+
+      for (const [id, label] of tabs) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sidebar-tab-btn';
+        btn.textContent = label;
+        btn.onclick = () => this.setTab(id);
+        this.tabButtons.set(id, btn);
+        seg.appendChild(btn);
+      }
+      this.tabsEl.appendChild(seg);
     }
+
+    let activeIdx = 0;
+    tabs.forEach(([id, label], idx) => {
+      const btn = this.tabButtons.get(id);
+      if (btn) {
+        btn.textContent = label;
+        btn.classList.toggle('active', this.activeTab === id);
+      }
+      if (this.activeTab === id) activeIdx = idx;
+    });
+    this.segPillEl.style.transform = `translateX(${activeIdx * 100}%)`;
+  }
+
+  private renderEmptyState(icon: 'folderOpen' | 'listTree' | 'search', text: string, withOpenBtn = false): HTMLElement {
+    const empty = document.createElement('div');
+    empty.className = 'sidebar-empty';
+
+    const badge = document.createElement('div');
+    badge.className = 'sidebar-empty-icon';
+    badge.innerHTML = svgIcon(icon, 18);
+
+    const p = document.createElement('p');
+    p.className = 'sidebar-empty-text';
+    p.textContent = text;
+
+    empty.append(badge, p);
+
+    if (withOpenBtn) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sidebar-empty-btn';
+      btn.innerHTML = `${svgIcon('folder', 13)}<span>${t('sidebar.openFolderBtn')}</span>`;
+      btn.onclick = () => this.cb.onOpenFolder();
+      empty.appendChild(btn);
+    }
+    return empty;
   }
 
   private renderContent() {
@@ -243,9 +294,12 @@ export class SidebarPanel {
 
   private renderOutline() {
     if (this.outline.length === 0) {
-      this.contentEl.innerHTML = `<div class="sidebar-empty">${t('sidebar.emptyOutline')}</div>`;
+      this.contentEl.appendChild(this.renderEmptyState('listTree', t('sidebar.emptyOutline')));
       return;
     }
+
+    const list = document.createElement('div');
+    list.className = 'outline-list';
 
     let hiddenBelowLevel: number | null = null;
 
@@ -261,12 +315,19 @@ export class SidebarPanel {
       if (isCollapsed) hiddenBelowLevel = h.level;
 
       const row = document.createElement('div');
-      row.className = `outline-row outline-lvl-${Math.min(6, Math.max(1, h.level))}${idx === this.activeHeadingIdx ? ' active' : ''}`;
+      row.className = `outline-row outline-lvl-${Math.min(6, Math.max(1, h.level))}${idx === this.activeHeadingIdx ? ' active' : ''}${isCollapsed ? ' collapsed' : ''}`;
       row.dataset.index = String(idx);
 
-      const toggle = document.createElement('span');
-      toggle.className = 'outline-chevron';
+      const label = document.createElement('span');
+      label.className = 'outline-text';
+      label.textContent = h.text;
+      label.title = h.text;
+
+      row.appendChild(label);
+
       if (hasChildren) {
+        const toggle = document.createElement('span');
+        toggle.className = `outline-chevron${isCollapsed ? ' visible' : ''}`;
         toggle.innerHTML = svgIcon(isCollapsed ? 'chevronRight' : 'chevronDown', 12);
         toggle.onclick = (e) => {
           e.stopPropagation();
@@ -274,20 +335,17 @@ export class SidebarPanel {
           else this.collapsedHeadings.add(idx);
           this.renderContent();
         };
+        row.appendChild(toggle);
       }
 
-      const label = document.createElement('span');
-      label.className = 'outline-text';
-      label.textContent = h.text;
-      label.title = h.text;
-
-      row.append(toggle, label);
       row.onclick = () => {
         this.setActiveHeadingIndex(idx);
         this.cb.onSelectHeading(idx);
       };
-      this.contentEl.appendChild(row);
+      list.appendChild(row);
     });
+
+    this.contentEl.appendChild(list);
   }
 
   private findNodeByPath(node: FileNode | null, targetPath: string): FileNode | null {
@@ -332,10 +390,12 @@ export class SidebarPanel {
     this.renderContent();
   }
 
-  private renderInlineCreateRow(dirPath: string, kind: 'file' | 'folder', depth: number, container: HTMLElement) {
+  private renderInlineCreateRow(dirPath: string, kind: 'file' | 'folder', container: HTMLElement) {
     const row = document.createElement('div');
     row.className = 'tree-row tree-inline-create-row';
-    row.style.paddingLeft = `${8 + depth * 14}px`;
+
+    const chevron = document.createElement('span');
+    chevron.className = 'tree-chevron';
 
     const icon = document.createElement('span');
     icon.className = 'tree-icon';
@@ -402,7 +462,7 @@ export class SidebarPanel {
     });
     input.addEventListener('blur', cancel);
 
-    row.append(icon, input);
+    row.append(chevron, icon, input);
     container.appendChild(row);
     requestAnimationFrame(() => {
       input.focus();
@@ -412,43 +472,34 @@ export class SidebarPanel {
 
   private renderFileTree() {
     if (!this.workspaceRoot || !this.fileTree) {
-      const empty = document.createElement('div');
-      empty.className = 'sidebar-empty';
-      empty.innerHTML = `<p style="margin:0 0 12px">${t('sidebar.openFolderPrompt')}</p>`;
-      const btn = document.createElement('button');
-      btn.className = 'primary-btn';
-      btn.textContent = t('sidebar.openFolderBtn');
-      btn.onclick = () => this.cb.onOpenFolder();
-      empty.appendChild(btn);
-      this.contentEl.appendChild(empty);
+      this.contentEl.appendChild(this.renderEmptyState('folderOpen', t('sidebar.openFolderPrompt'), true));
       return;
     }
 
     const toolbar = document.createElement('div');
-    toolbar.className = 'sidebar-toolbar';
+    toolbar.className = 'sidebar-section-header';
     const nameSpan = document.createElement('span');
     nameSpan.className = 'sidebar-folder-name';
     nameSpan.textContent = this.fileTree.name;
     nameSpan.title = this.workspaceRoot;
 
     const actions = document.createElement('div');
-    actions.style.display = 'flex';
-    actions.style.gap = '2px';
+    actions.className = 'sidebar-section-actions';
 
     const newFileBtn = document.createElement('button');
-    newFileBtn.className = 'icon-btn';
+    newFileBtn.className = 'icon-btn sidebar-action-btn';
     newFileBtn.innerHTML = svgIcon('filePlus', 14);
     newFileBtn.title = t('sidebar.newFile');
     newFileBtn.onclick = () => this.startInlineCreate(this.workspaceRoot!, 'file');
 
     const newDirBtn = document.createElement('button');
-    newDirBtn.className = 'icon-btn';
+    newDirBtn.className = 'icon-btn sidebar-action-btn';
     newDirBtn.innerHTML = svgIcon('folderPlus', 14);
     newDirBtn.title = t('sidebar.newFolder');
     newDirBtn.onclick = () => this.startInlineCreate(this.workspaceRoot!, 'folder');
 
     const refreshBtn = document.createElement('button');
-    refreshBtn.className = 'icon-btn';
+    refreshBtn.className = 'icon-btn sidebar-action-btn';
     refreshBtn.innerHTML = svgIcon('refreshCw', 13);
     refreshBtn.title = t('sidebar.refresh');
     refreshBtn.onclick = () => this.refreshWorkspace();
@@ -458,19 +509,19 @@ export class SidebarPanel {
     this.contentEl.appendChild(toolbar);
 
     const treeWrap = document.createElement('div');
+    treeWrap.className = 'tree-root';
     if (this.pendingCreate && this.pendingCreate.dirPath === this.workspaceRoot) {
-      this.renderInlineCreateRow(this.workspaceRoot, this.pendingCreate.kind, 0, treeWrap);
+      this.renderInlineCreateRow(this.workspaceRoot, this.pendingCreate.kind, treeWrap);
     }
-    this.fileTree.children.forEach((child) => this.renderTreeNode(child, 0, treeWrap));
+    this.fileTree.children.forEach((child) => this.renderTreeNode(child, treeWrap));
     this.contentEl.appendChild(treeWrap);
   }
 
-  private renderTreeNode(node: FileNode, depth: number, container: HTMLElement) {
+  private renderTreeNode(node: FileNode, container: HTMLElement) {
     const row = document.createElement('div');
     const isCurrent = this.cb.getCurrentFilePath() === node.path;
     const isSelected = this.selectedTreePath === node.path;
     row.className = `tree-row${isCurrent ? ' active' : ''}${isSelected ? ' selected' : ''}`;
-    row.style.paddingLeft = `${8 + depth * 14}px`;
 
     const isExpanded = this.expandedDirs.has(node.path);
 
@@ -578,10 +629,13 @@ export class SidebarPanel {
     container.appendChild(row);
 
     if (node.is_dir && isExpanded) {
+      const childrenWrap = document.createElement('div');
+      childrenWrap.className = 'tree-children';
       if (this.pendingCreate && this.pendingCreate.dirPath === node.path) {
-        this.renderInlineCreateRow(node.path, this.pendingCreate.kind, depth + 1, container);
+        this.renderInlineCreateRow(node.path, this.pendingCreate.kind, childrenWrap);
       }
-      node.children.forEach((c) => this.renderTreeNode(c, depth + 1, container));
+      node.children.forEach((c) => this.renderTreeNode(c, childrenWrap));
+      container.appendChild(childrenWrap);
     }
   }
 
@@ -603,37 +657,32 @@ export class SidebarPanel {
 
   private renderArticles() {
     if (!this.workspaceRoot) {
-      const empty = document.createElement('div');
-      empty.className = 'sidebar-empty';
-      empty.innerHTML = `<p style="margin:0 0 12px">${t('sidebar.openFolderPrompt')}</p>`;
-      const btn = document.createElement('button');
-      btn.className = 'primary-btn';
-      btn.textContent = t('sidebar.openFolderBtn');
-      btn.onclick = () => this.cb.onOpenFolder();
-      empty.appendChild(btn);
-      this.contentEl.appendChild(empty);
+      this.contentEl.appendChild(this.renderEmptyState('folderOpen', t('sidebar.openFolderPrompt'), true));
       return;
     }
+
+    const searchBox = document.createElement('div');
+    searchBox.className = 'sidebar-search-box';
+    searchBox.innerHTML = svgIcon('search', 13, 'sidebar-search-icon');
 
     const filterInput = document.createElement('input');
     filterInput.className = 'sidebar-input';
     filterInput.placeholder = t('sidebar.filterArticles');
-    filterInput.style.marginBottom = '8px';
     let timer: number | undefined;
     filterInput.oninput = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => this.loadArticles(filterInput.value), 180);
     };
-    this.contentEl.appendChild(filterInput);
+    searchBox.appendChild(filterInput);
+    this.contentEl.appendChild(searchBox);
 
     if (this.articles.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'sidebar-empty';
-      empty.textContent = t('sidebar.noMatches');
-      this.contentEl.appendChild(empty);
+      this.contentEl.appendChild(this.renderEmptyState('search', t('sidebar.noMatches')));
       return;
     }
 
+    const list = document.createElement('div');
+    list.className = 'article-list';
     this.articles.forEach((art) => {
       const card = document.createElement('div');
       card.className = `article-card${this.cb.getCurrentFilePath() === art.path ? ' active' : ''}`;
@@ -643,29 +692,27 @@ export class SidebarPanel {
         <div class="article-meta"><span>${art.relative_path}</span><span>${art.word_count} ${t('status.words')}</span></div>
       `;
       card.onclick = () => this.cb.onOpenFile(art.path);
-      this.contentEl.appendChild(card);
+      list.appendChild(card);
     });
+    this.contentEl.appendChild(list);
   }
 
   private renderSearch() {
     if (!this.workspaceRoot) {
-      const empty = document.createElement('div');
-      empty.className = 'sidebar-empty';
-      empty.innerHTML = `<p style="margin:0 0 12px">${t('sidebar.openFolderPrompt')}</p>`;
-      const btn = document.createElement('button');
-      btn.className = 'primary-btn';
-      btn.textContent = t('sidebar.openFolderBtn');
-      btn.onclick = () => this.cb.onOpenFolder();
-      empty.appendChild(btn);
-      this.contentEl.appendChild(empty);
+      this.contentEl.appendChild(this.renderEmptyState('search', t('sidebar.openFolderPrompt'), true));
       return;
     }
+
+    const searchBox = document.createElement('div');
+    searchBox.className = 'sidebar-search-box';
+    searchBox.innerHTML = svgIcon('search', 13, 'sidebar-search-icon');
 
     const input = document.createElement('input');
     input.id = 'ws-search-input';
     input.className = 'sidebar-input';
     input.placeholder = t('sidebar.searchPlaceholder');
     input.value = this.searchQuery;
+    searchBox.appendChild(input);
 
     const flags = document.createElement('div');
     flags.className = 'search-flags';
@@ -697,10 +744,10 @@ export class SidebarPanel {
       timer = window.setTimeout(() => this.runWorkspaceSearch(), 220);
     };
 
-    this.contentEl.append(input, flags, resultsBox);
+    this.contentEl.append(searchBox, flags, resultsBox);
 
     if (this.searchQuery && this.searchResults.length === 0) {
-      resultsBox.innerHTML = `<div class="sidebar-empty">${t('sidebar.noMatches')}</div>`;
+      resultsBox.appendChild(this.renderEmptyState('search', t('sidebar.noMatches')));
       return;
     }
 
